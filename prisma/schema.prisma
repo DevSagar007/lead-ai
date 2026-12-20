@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CLOSED
+}
+
+enum LeadCategory {
+  HOT
+  WARM
+  COLD
+}
+
+enum AnalysisStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model Lead {
+  id             String         @id @default(cuid())
+  name           String
+  email          String         @unique
+  phone          String?
+  company        String?
+  message        String
+  status         LeadStatus     @default(NEW)
+  category       LeadCategory?
+  aiSummary      String?
+  aiNextAction   String?
+  aiRaw          String?
+  analysisStatus AnalysisStatus @default(PENDING)
+  analysisError  String?
+  analyzedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  integrationLogs IntegrationLog[]
+
+  @@index([status])
+  @@index([category])
+}
+
+model IntegrationLog {
+  id         String   @id @default(cuid())
+  leadId     String
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  provider   String
+  success    Boolean
+  statusCode Int?
+  error      String?
+  attempts   Int
+  createdAt  DateTime @default(now())
+
+  @@index([leadId])
+}
