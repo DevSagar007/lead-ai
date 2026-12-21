@@ -1,7 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Badge } from "@/client/components/Badge";
+import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { CategoryBadge } from "@/client/components/lead-badges";
+import { Alert, AlertDescription } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/client/components/ui/card";
 import { useApiAction } from "@/client/hooks/useApiAction";
 import { useRefreshWhile } from "@/client/hooks/useRefreshWhile";
 
@@ -33,49 +37,64 @@ export function AnalysisPanel(props: Props) {
   }
 
   return (
-    <div className="card">
-      <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-        <h2 style={{ margin: 0 }}>AI analysis</h2>
-        <button className="btn" onClick={reanalyze} disabled={busy || (props.status === "PENDING" && !exhausted)}>
-          {busy ? "Analysing…" : "Re-analyze"}
-        </button>
-      </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>AI analysis</CardTitle>
+        <CardDescription>Category, summary and next step from Claude.</CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm" onClick={reanalyze} disabled={busy || (props.status === "PENDING" && !exhausted)}>
+            <RefreshCw className={busy ? "animate-spin" : undefined} />
+            {busy ? "Analysing…" : "Re-analyze"}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-      {error && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
-
-      {props.status === "COMPLETED" ? (
-        <div className="grid2">
-          <span className="muted">Category</span>
-          <span>
-            {props.category && <Badge value={props.category} />}
-            {props.confidence !== null && (
-              <span className="muted"> · {Math.round(props.confidence * 100)}% confidence</span>
+        {props.status === "COMPLETED" ? (
+          <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
+            <dt className="text-muted-foreground">Category</dt>
+            <dd className="flex items-center gap-2">
+              {props.category && <CategoryBadge category={props.category} />}
+              {props.confidence !== null && (
+                <span className="text-muted-foreground">{Math.round(props.confidence * 100)}% confidence</span>
+              )}
+            </dd>
+            <dt className="text-muted-foreground">Summary</dt>
+            <dd>{props.summary}</dd>
+            <dt className="text-muted-foreground">Next action</dt>
+            <dd className="font-medium">{props.nextAction}</dd>
+            {props.reasoning && (
+              <>
+                <dt className="text-muted-foreground">Why</dt>
+                <dd className="text-muted-foreground">{props.reasoning}</dd>
+              </>
             )}
-          </span>
-          <span className="muted">Summary</span>
-          <span>{props.summary}</span>
-          <span className="muted">Next action</span>
-          <span><strong>{props.nextAction}</strong></span>
-          {props.reasoning && (
-            <>
-              <span className="muted">Why</span>
-              <span className="muted">{props.reasoning}</span>
-            </>
-          )}
-          {props.analyzedAt && (
-            <>
-              <span className="muted">Analysed</span>
-              <span className="muted">{new Date(props.analyzedAt).toLocaleString()}</span>
-            </>
-          )}
-        </div>
-      ) : props.status === "FAILED" ? (
-        <p className="alert">Analysis unavailable: {props.error ?? "unknown error"}</p>
-      ) : exhausted ? (
-        <p className="muted">Analysis is taking longer than expected. Try Re-analyze.</p>
-      ) : (
-        <p className="muted">Analysing lead…</p>
-      )}
-    </div>
+            {props.analyzedAt && (
+              <>
+                <dt className="text-muted-foreground">Analysed</dt>
+                <dd className="text-muted-foreground">{new Date(props.analyzedAt).toLocaleString()}</dd>
+              </>
+            )}
+          </dl>
+        ) : props.status === "FAILED" ? (
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertDescription>Analysis unavailable: {props.error ?? "unknown error"}</AlertDescription>
+          </Alert>
+        ) : exhausted ? (
+          <p className="text-sm text-muted-foreground">Analysis is taking longer than expected. Try Re-analyze.</p>
+        ) : (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> Analysing lead…
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

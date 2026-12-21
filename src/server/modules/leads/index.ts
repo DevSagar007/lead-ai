@@ -14,4 +14,4 @@ export {
   type LeadListQuery,
 } from "./validation";
 export { canTransition, categoryRank } from "@/shared/leads/rules";
-export { createLead, listLeads, getLead, updateLead, deleteLead } from "./service";
+export { createLead, listLeads, getLead, updateLead, deleteLead, getLeadStats } from "./service";

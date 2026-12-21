@@ -149,3 +149,20 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
   `tsx --conditions=react-server` (the same condition Next.js uses on the server).
 - **Behaviour unchanged:** browser fetch logic moved into `useApiAction`/`lib/api.ts` with the same
   messages and refresh rules; API routes untouched.
+
+## 19. UI: shadcn/ui + Tailwind, sidebar app shell
+- **Decision:** the UI uses shadcn/ui components (Base UI primitives) with Tailwind CSS v4, in a sidebar
+  layout: collapsible sidebar (Leads / Views), header with "New lead", dashboard stat cards, a table with
+  filters, and cards on the lead page.
+- **Why:** accessible, consistent components without writing them by hand; the code is copied into
+  `src/client/components/ui/` (not a runtime dependency), so it can be read and changed.
+- **Boundaries kept:** shadcn files live under `src/client/`; the architecture test treats `components/ui/`
+  as vendored code for the `"use client"` rules. Pages stay server components; only interactive parts
+  (sidebar, filters, form, panels) are client components. `check:bundle` still finds no server code in the browser.
+- **Cache Components:** the sidebar reads `usePathname()` to highlight the current page. On `/leads/[id]`
+  the path is unknown at build time, so only the nav list is wrapped in `<Suspense>` (fallback: same links,
+  nothing highlighted) and the rest of the layout is still prerendered.
+- **Small fix to generated code:** `use-mobile.ts` was rewritten with `useSyncExternalStore` (the generated
+  version calls setState inside an effect, which the React lint rule rejects).
+- **Trade-off:** more dependencies (Tailwind, Base UI) than plain CSS. UI is not scored, so behaviour,
+  messages and API calls were kept exactly the same.

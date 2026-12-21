@@ -112,3 +112,14 @@ export async function deleteLead(id: string) {
     throw err;
   }
 }
+
+/** Counts for the dashboard cards: all leads and how many the AI put in each category. */
+export async function getLeadStats() {
+  const [total, hot, warm, cold] = await prisma.$transaction([
+    prisma.lead.count(),
+    prisma.lead.count({ where: { category: "HOT" } }),
+    prisma.lead.count({ where: { category: "WARM" } }),
+    prisma.lead.count({ where: { category: "COLD" } }),
+  ]);
+  return { total, hot, warm, cold, unscored: total - hot - warm - cold };
+}

@@ -2,7 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { NETWORK_ERROR, REQUEST_FAILED, apiRequest } from "@/client/lib/api";
+import { Alert, AlertDescription } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Input } from "@/client/components/ui/input";
+import { Label } from "@/client/components/ui/label";
+import { Textarea } from "@/client/components/ui/textarea";
 
 export type LeadFormValues = {
   name: string;
@@ -66,37 +72,59 @@ export function LeadForm({
     }
   }
 
-  const field = (k: keyof LeadFormValues, label: string, opts: { required?: boolean; type?: string } = {}) => (
-    <div className="field">
-      <label htmlFor={k}>
-        {label}
-        {opts.required && " *"}
-      </label>
-      {k === "message" ? (
-        <textarea id={k} value={values[k]} onChange={set(k)} required={opts.required} maxLength={2000} />
-      ) : (
-        <input id={k} type={opts.type ?? "text"} value={values[k]} onChange={set(k)} required={opts.required} />
-      )}
-      {fieldErrors[k] && <span className="field-error">{fieldErrors[k]}</span>}
-    </div>
-  );
+  const field = (k: keyof LeadFormValues, label: string, opts: { required?: boolean; type?: string } = {}) => {
+    const error = fieldErrors[k];
+    const props = {
+      id: k,
+      value: values[k],
+      onChange: set(k),
+      required: opts.required,
+      "aria-invalid": error ? true : undefined,
+      "aria-describedby": error ? `${k}-error` : undefined,
+    };
+    return (
+      <div className={k === "message" ? "grid gap-2 sm:col-span-2" : "grid gap-2"}>
+        <Label htmlFor={k}>
+          {label}
+          {opts.required && <span className="text-destructive">*</span>}
+        </Label>
+        {k === "message" ? (
+          <Textarea {...props} maxLength={2000} rows={5} />
+        ) : (
+          <Input {...props} type={opts.type ?? "text"} />
+        )}
+        {error && (
+          <p id={`${k}-error`} className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <form className="form" onSubmit={submit} noValidate>
-      {formError && <div className="alert">{formError}</div>}
-      {field("name", "Name", { required: true })}
-      {field("email", "Email", { required: true, type: "email" })}
-      {field("phone", "Phone", { type: "tel" })}
-      {field("company", "Company")}
-      {field("message", "Message", { required: true })}
-      <div className="row">
-        <button className="btn btn-primary" type="submit" disabled={saving}>
+    <form onSubmit={submit} noValidate className="grid gap-4">
+      {formError && (
+        <Alert variant="destructive">
+          <AlertCircle />
+          <AlertDescription>{formError}</AlertDescription>
+        </Alert>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {field("name", "Name", { required: true })}
+        {field("email", "Email", { required: true, type: "email" })}
+        {field("phone", "Phone", { type: "tel" })}
+        {field("company", "Company")}
+        {field("message", "Message", { required: true })}
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={saving}>
           {saving ? "Saving…" : leadId ? "Save changes" : "Create lead"}
-        </button>
+        </Button>
         {onDone && (
-          <button className="btn" type="button" onClick={onDone}>
+          <Button type="button" variant="outline" onClick={onDone}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
     </form>

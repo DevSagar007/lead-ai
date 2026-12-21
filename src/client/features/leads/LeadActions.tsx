@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { canTransition } from "@/shared/leads/rules";
 import { LEAD_STATUSES, type LeadStatusValue } from "@/shared/leads/types";
+import { AlertCircle, Pencil, Trash2 } from "lucide-react";
 import { useApiAction } from "@/client/hooks/useApiAction";
+import { Alert, AlertDescription } from "@/client/components/ui/alert";
+import { Button } from "@/client/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/client/components/ui/card";
+import { Label } from "@/client/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/client/components/ui/select";
 import { LeadForm, type LeadFormValues } from "./LeadForm";
 
 type Props = { lead: LeadFormValues & { id: string; status: LeadStatusValue } };
@@ -37,32 +43,51 @@ export function LeadActions({ lead }: Props) {
   const { id, status, ...formValues } = lead;
 
   return (
-    <div className="card">
-      <h2>Actions</h2>
-      {error && <div className="alert" style={{ marginBottom: 12 }}>{error}</div>}
-      {editing ? (
-        <LeadForm leadId={id} initial={formValues} onDone={() => setEditing(false)} />
-      ) : (
-        <div className="row">
-          <label htmlFor="status">Status</label>
-          <select
-            id="status"
-            value={status}
-            disabled={busy || allowed.length <= 1}
-            onChange={(e) => changeStatus(e.target.value)}
-          >
-            {allowed.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-          <button className="btn" onClick={() => setEditing(true)} disabled={busy}>
-            Edit
-          </button>
-          <button className="btn btn-danger" onClick={remove} disabled={busy}>
-            Delete
-          </button>
-        </div>
-      )}
-    </div>
+    <Card>
+      <CardHeader>
+        <CardTitle>{editing ? "Edit lead" : "Actions"}</CardTitle>
+        <CardDescription>
+          {editing ? "Changing the message re-runs the AI analysis." : "Status moves forward only; Closed is final."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {editing ? (
+          <LeadForm leadId={id} initial={formValues} onDone={() => setEditing(false)} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="status">Status</Label>
+            <Select
+              items={allowed.map((s) => ({ value: s, label: s }))}
+              value={status}
+              disabled={busy || allowed.length <= 1}
+              onValueChange={(v) => {
+                if (v && v !== status) changeStatus(String(v));
+              }}
+            >
+              <SelectTrigger id="status" className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {allowed.map((s) => (
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" onClick={() => setEditing(true)} disabled={busy}>
+              <Pencil /> Edit
+            </Button>
+            <Button variant="destructive" onClick={remove} disabled={busy}>
+              <Trash2 /> Delete
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

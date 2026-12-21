@@ -2,7 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Send } from "lucide-react";
 import { useApiAction } from "@/client/hooks/useApiAction";
+import { Badge } from "@/client/components/ui/badge";
+import { Button } from "@/client/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/client/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/client/components/ui/table";
 
 type Log = {
   id: string;
@@ -45,57 +50,64 @@ export function IntegrationPanel({ leadId, isHot, configured, logs }: Props) {
   }
 
   return (
-    <div className="card">
-      <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-        <h2 style={{ margin: 0 }}>Slack notification</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>Slack notification</CardTitle>
+        <CardDescription>HOT leads are posted to the sales channel once.</CardDescription>
         {isHot && configured && !sent && (
-          <button className="btn" onClick={retry} disabled={busy}>
-            {busy ? "Sending…" : logs.length ? "Retry" : "Send now"}
-          </button>
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={retry} disabled={busy}>
+              <Send />
+              {busy ? "Sending…" : logs.length ? "Retry" : "Send now"}
+            </Button>
+          </CardAction>
         )}
-      </div>
+      </CardHeader>
+      <CardContent className="grid gap-3 text-sm">
+        {message && <p className="text-muted-foreground">{message}</p>}
 
-      {message && <p className="muted">{message}</p>}
+        {!configured ? (
+          <p className="text-muted-foreground">
+            Slack is not configured (set SLACK_BOT_TOKEN and SLACK_CHANNEL_ID). Leads are still saved and analysed.
+          </p>
+        ) : !isHot ? (
+          <p className="text-muted-foreground">Only HOT leads are posted to the sales channel.</p>
+        ) : logs.length === 0 ? (
+          <p className="text-muted-foreground">Not sent yet.</p>
+        ) : null}
 
-      {!configured ? (
-        <p className="muted">
-          Slack is not configured (set SLACK_BOT_TOKEN and SLACK_CHANNEL_ID). Leads are still saved and analysed.
-        </p>
-      ) : !isHot ? (
-        <p className="muted">Only HOT leads are posted to the sales channel.</p>
-      ) : logs.length === 0 ? (
-        <p className="muted">Not sent yet.</p>
-      ) : null}
-
-      {logs.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>When</th>
-              <th>Result</th>
-              <th>Attempts</th>
-            </tr>
-          </thead>
-          <tbody>
-            {logs.map((l) => (
-              <tr key={l.id}>
-                <td className="muted">{new Date(l.createdAt).toLocaleString()}</td>
-                <td>
-                  {l.success ? (
-                    <span className="badge badge-ok">sent ✓</span>
-                  ) : (
-                    <span className="field-error">
-                      failed: {l.error ?? "unknown"}
-                      {l.statusCode ? ` (HTTP ${l.statusCode})` : ""}
-                    </span>
-                  )}
-                </td>
-                <td>{l.attempts}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+        {logs.length > 0 && (
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-3">When</TableHead>
+                  <TableHead>Result</TableHead>
+                  <TableHead className="pr-3 text-right">Attempts</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {logs.map((l) => (
+                  <TableRow key={l.id}>
+                    <TableCell className="pl-3 text-muted-foreground">{new Date(l.createdAt).toLocaleString()}</TableCell>
+                    <TableCell>
+                      {l.success ? (
+                        <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">sent ✓</Badge>
+                      ) : (
+                        <span className="text-destructive">
+                          failed: {l.error ?? "unknown"}
+                          {l.statusCode ? ` (HTTP ${l.statusCode})` : ""}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="pr-3 text-right tabular-nums">{l.attempts}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

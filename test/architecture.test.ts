@@ -82,7 +82,10 @@ function moduleOf(p: string): { name: Module; file: string } | null {
 const read = (file: string) => fs.readFileSync(path.join(SRC, file), "utf8");
 const isClient = (file: string) => /^["']use client["']/.test(read(file));
 /** Uses React state/effects/router or DOM event handlers: only works in the browser. */
-const needsBrowser = (file: string) => /\buse(State|Effect|Router|Reducer|Ref|ApiAction|RefreshWhile)\(|\bon(Click|Change|Submit)=/.test(read(file));
+const needsBrowser = (file: string) =>
+  /\buse(State|Effect|Router|Pathname|Reducer|Ref|ApiAction|RefreshWhile|Sidebar|IsMobile)\(|\bon(Click|Change|Submit|ValueChange)=/.test(read(file));
+/** Generated shadcn/ui primitives: vendored code that sets its own directives. */
+const isVendoredUi = (file: string) => file.startsWith("client/components/ui/");
 
 describe("architecture boundaries", () => {
   it("finds every module", () => {
@@ -177,14 +180,14 @@ describe("architecture boundaries", () => {
   it('"use client" lives only in src/client, on files that need the browser', () => {
     const misplaced = files.filter((f) => isClient(f.file) && !f.file.startsWith("client/")).map((f) => f.file);
     expect(misplaced).toEqual([]);
-    const unneeded = files.filter((f) => isClient(f.file) && !needsBrowser(f.file)).map((f) => f.file);
+    const unneeded = files.filter((f) => isClient(f.file) && !isVendoredUi(f.file) && !needsBrowser(f.file)).map((f) => f.file);
     expect(unneeded).toEqual([]);
   });
 
   it("components that need the browser are marked \"use client\"", () => {
     // Hooks and lib files are only imported by client components, so they inherit the boundary.
     const unmarked = files
-      .filter((f) => /^client\/(components|features)\/.*\.tsx$/.test(f.file) && needsBrowser(f.file) && !isClient(f.file))
+      .filter((f) => /^client\/(components|features)\/.*\.tsx$/.test(f.file) && !isVendoredUi(f.file) && needsBrowser(f.file) && !isClient(f.file))
       .map((f) => f.file);
     expect(unmarked).toEqual([]);
   });

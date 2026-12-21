@@ -1,19 +1,67 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import {
-  listLeads,
-  LEAD_CATEGORIES,
-  LEAD_STATUSES,
-  LeadListQuerySchema,
-} from "@/server/modules/leads";
-import { Badge } from "@/client/components/Badge";
+import { ChevronLeft, ChevronRight, Flame, Snowflake, Sun, Users } from "lucide-react";
+import { getLeadStats, listLeads, LeadListQuerySchema } from "@/server/modules/leads";
+import { AnalysisBadge, StatusBadge } from "@/client/components/lead-badges";
+import { Button } from "@/client/components/ui/button";
+import { Skeleton } from "@/client/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/client/components/ui/table";
+import { LeadFilters } from "@/client/features/leads/LeadFilters";
 
-// The shell renders instantly; the DB-backed list streams in (required by cacheComponents).
+// The heading renders instantly; DB-backed parts stream in (required by cacheComponents).
 export default function LeadsPage({ searchParams }: PageProps<"/">) {
   return (
-    <Suspense fallback={<p className="muted">Loading leads…</p>}>
-      <LeadsList searchParams={searchParams} />
-    </Suspense>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
+        <p className="text-sm text-muted-foreground">
+          Every lead is scored by AI as Hot, Warm or Cold. Hottest first.
+        </p>
+      </div>
+
+      <Suspense fallback={<StatsSkeleton />}>
+        <Stats />
+      </Suspense>
+
+      <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+        <LeadsList searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+const CARDS = [
+  { key: "total", label: "Total leads", icon: Users, hint: "All leads in the pipeline" },
+  { key: "hot", label: "Hot", icon: Flame, hint: "Ready to buy: follow up today" },
+  { key: "warm", label: "Warm", icon: Sun, hint: "Interested, needs nurturing" },
+  { key: "cold", label: "Cold", icon: Snowflake, hint: "No clear buying intent" },
+] as const;
+
+async function Stats() {
+  const stats = await getLeadStats();
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {CARDS.map((card) => (
+        <div key={card.key} className="rounded-xl border bg-card p-4 text-card-foreground shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">{card.label}</span>
+            <card.icon className="size-4 text-muted-foreground" />
+          </div>
+          <div className="mt-2 text-2xl font-semibold tabular-nums">{stats[card.key]}</div>
+          <p className="mt-1 text-xs text-muted-foreground">{card.hint}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StatsSkeleton() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {CARDS.map((c) => (
+        <Skeleton key={c.key} className="h-[104px] rounded-xl" />
+      ))}
+    </div>
   );
 }
 
@@ -34,74 +82,71 @@ async function LeadsList({ searchParams }: { searchParams: PageProps<"/">["searc
   };
 
   return (
-    <>
-      <h1>Leads</h1>
+    <div className="flex flex-col gap-4">
+      {/* key: reset the filter inputs when the URL changes (e.g. sidebar "Hot leads" link) */}
+      <LeadFilters key={JSON.stringify(query)} q={query.q} status={query.status} category={query.category} />
 
-      <form className="filters" method="get">
-        <input name="q" placeholder="Search name, email, company" defaultValue={query.q ?? ""} />
-        <select name="status" defaultValue={query.status ?? ""}>
-          <option value="">All statuses</option>
-          {LEAD_STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
-        <select name="category" defaultValue={query.category ?? ""}>
-          <option value="">All categories</option>
-          {LEAD_CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-        <button className="btn" type="submit">Filter</button>
-        <Link className="btn" href="/">Reset</Link>
-      </form>
-
-      <div className="card">
+      <div className="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs">
         {result.items.length === 0 ? (
-          <p className="muted">
-            No leads found. <Link href="/leads/new">Create the first one</Link>.
+          <p className="p-6 text-sm text-muted-foreground">
+            No leads found.{" "}
+            <Link href="/leads/new" className="font-medium text-foreground underline underline-offset-4">
+              Create the first one
+            </Link>
+            .
           </p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Company</th>
-                <th>Category</th>
-                <th>Status</th>
-                <th>Created</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">Name</TableHead>
+                <TableHead>Company</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="pr-4">Created</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {result.items.map((lead) => (
-                <tr key={lead.id}>
-                  <td>
-                    <Link href={`/leads/${lead.id}`}>{lead.name}</Link>
-                    <div className="muted">{lead.email}</div>
-                  </td>
-                  <td>{lead.company ?? "—"}</td>
-                  <td>
-                    {lead.category ? (
-                      <Badge value={lead.category} />
-                    ) : (
-                      <span className="muted">{lead.analysisStatus.toLowerCase()}</span>
-                    )}
-                  </td>
-                  <td><Badge value={lead.status} /></td>
-                  <td className="muted">{lead.createdAt.toLocaleDateString()}</td>
-                </tr>
+                <TableRow key={lead.id}>
+                  <TableCell className="pl-4">
+                    <Link href={`/leads/${lead.id}`} className="font-medium hover:underline">
+                      {lead.name}
+                    </Link>
+                    <div className="text-xs text-muted-foreground">{lead.email}</div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{lead.company ?? "—"}</TableCell>
+                  <TableCell>
+                    <AnalysisBadge category={lead.category} analysisStatus={lead.analysisStatus} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={lead.status} />
+                  </TableCell>
+                  <TableCell className="pr-4 text-muted-foreground">{lead.createdAt.toLocaleDateString()}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
 
-        <div className="pager">
-          {query.page > 1 && <Link href={pageHref(query.page - 1)}>← Prev</Link>}
-          <span className="muted">
+        <div className="flex items-center justify-between border-t px-4 py-3">
+          <span className="text-sm text-muted-foreground">
             Page {result.page} of {result.totalPages} · {result.total} leads
           </span>
-          {query.page < result.totalPages && <Link href={pageHref(query.page + 1)}>Next →</Link>}
+          <div className="flex gap-2">
+            {query.page > 1 && (
+              <Button variant="outline" size="sm" render={<Link href={pageHref(query.page - 1)} />} nativeButton={false}>
+                <ChevronLeft /> Prev
+              </Button>
+            )}
+            {query.page < result.totalPages && (
+              <Button variant="outline" size="sm" render={<Link href={pageHref(query.page + 1)} />} nativeButton={false}>
+                Next <ChevronRight />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
