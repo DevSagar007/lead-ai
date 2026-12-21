@@ -1,4 +1,3 @@
-import "server-only";
 import { analyzeLead, type AnalyzeOutcome } from "@/server/modules/analysis";
 import { notifyHotLeadSafely } from "@/server/modules/notifications";
 
@@ -18,7 +17,7 @@ export async function enrichLead(id: string): Promise<AnalyzeOutcome> {
   return outcome;
 }
 
-/** Fire-and-forget version for `after()`: logs instead of throwing. */
+/** Fire-and-forget version for background runs: logs instead of throwing. */
 export async function enrichLeadInBackground(id: string): Promise<void> {
   try {
     await enrichLead(id);

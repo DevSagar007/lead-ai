@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight, Flame, Snowflake, Sun, Users } from "lucide-react";
-import { getLeadStats, listLeads, LeadListQuerySchema } from "@/server/modules/leads";
+import type { LeadPageDto, LeadStatsDto } from "@/shared/leads/api-types";
 import { AnalysisBadge, StatusBadge } from "@/client/components/lead-badges";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/client/components/ui/table";
 import { LeadFilters } from "@/client/features/leads/LeadFilters";
+import { BackendError, backendGet } from "./_lib/backend";
 
 // The heading renders instantly; DB-backed parts stream in (required by cacheComponents).
 export default function LeadsPage({ searchParams }: PageProps<"/">) {
@@ -38,7 +39,9 @@ const CARDS = [
 ] as const;
 
 async function Stats() {
-  const stats = await getLeadStats();
+  const res = await backendGet<LeadStatsDto>("/api/leads/stats");
+  if (!res.ok) throw new BackendError(res.status, "/api/leads/stats");
+  const stats = res.data;
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {CARDS.map((card) => (
@@ -65,12 +68,28 @@ function StatsSkeleton() {
   );
 }
 
+const LIST_PARAMS = ["status", "category", "q", "page", "pageSize"] as const;
+
 async function LeadsList({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const raw = await searchParams;
-  // Bad query params fall back to defaults instead of crashing the page.
-  const parsed = LeadListQuerySchema.safeParse(raw);
-  const query = parsed.success ? parsed.data : LeadListQuerySchema.parse({});
-  const result = await listLeads(query);
+  // Pass the known filters on; the API validates them.
+  const params = new URLSearchParams();
+  for (const key of LIST_PARAMS) {
+    const value = raw[key];
+    const last = Array.isArray(value) ? value.at(-1) : value;
+    if (last) params.set(key, last);
+  }
+
+  let res = await backendGet<LeadPageDto>(`/api/leads?${params}`);
+  let filters = Object.fromEntries(params) as { q?: string; status?: string; category?: string };
+  // Bad query params fall back to defaults instead of crashing the page (the API answers 400).
+  if (!res.ok && res.status === 400) {
+    res = await backendGet<LeadPageDto>("/api/leads");
+    filters = {};
+  }
+  if (!res.ok) throw new BackendError(res.status, "/api/leads");
+  const result = res.data;
+  const query = { ...filters, page: result.page };
 
   const pageHref = (page: number) => {
     const p = new URLSearchParams();
@@ -122,7 +141,7 @@ async function LeadsList({ searchParams }: { searchParams: PageProps<"/">["searc
                   <TableCell>
                     <StatusBadge status={lead.status} />
                   </TableCell>
-                  <TableCell className="pr-4 text-muted-foreground">{lead.createdAt.toLocaleDateString()}</TableCell>
+                  <TableCell className="pr-4 text-muted-foreground">{new Date(lead.createdAt).toLocaleDateString()}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

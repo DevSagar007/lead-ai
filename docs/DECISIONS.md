@@ -166,3 +166,31 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
   version calls setState inside an effect, which the React lint rule rejects).
 - **Trade-off:** more dependencies (Tailwind, Base UI) than plain CSS. UI is not scored, so behaviour,
   messages and API calls were kept exactly the same.
+
+## 20. Backend moved from Next.js API routes to a separate Express API
+- **Decision:** the backend is a Node.js + Express 5 process (`src/server/`, port 4000); Next.js only renders
+  pages. Next.js rewrites `/api/*` to Express, and server-rendered pages call the API over HTTP.
+  This supersedes decision 1 (Next.js full stack) for the backend; decisions 17–18 still hold, adapted below.
+- **Why:** the backend can be run, scaled and tested on its own, with a conventional
+  routes → controller → service → repository layout per module.
+- **Same behaviour:** endpoint paths, methods, status codes, request/response bodies and the error shape are
+  unchanged; the HTTP contract tests were ported to the Express app with the same expectations.
+  Additions only: `GET /api/leads/stats` and `GET /api/notifications/status` (the pages used to read these
+  straight from the database), `GET /api/health`, and a JSON 404 for unknown routes.
+- **Security moved, not dropped:** the old `proxy.ts` checks are Express middleware in the same order
+  (headers → login → same-origin → rate limits), plus the JSON body reader (415 / 413 / 400) on write routes.
+  The frontend keeps a login check for pages. CSRF: Next.js proxies with a different Host, so the API allows
+  writes from its own host *or* the configured frontend origin (`APP_BASE_URL`); unknown origins get 403.
+- **Modules stay independent:** cross-module work is injected by `app.ts` (`onLeadContentChanged`,
+  `runAnalysis`), so no module imports the workflow; Anthropic and Slack clients moved to `integrations/`.
+- **Background work:** `after()` was Next.js-only. `BackgroundTasks` runs enrichment after the response is sent
+  and lets a graceful shutdown wait up to 10 s. Still in memory, not a queue: a crash loses running analyses
+  (lead stays PENDING, Re-analyze recovers it). No queue was added because the project had none.
+- **`server-only` removed from the API:** it throws outside Next.js. Its job (keep server code out of the
+  browser) is now done by the process split itself, the architecture test and `check:bundle`.
+  The pages' API client (`src/app/_lib/backend.ts`) still uses it.
+- **Port variable `API_PORT`, not `PORT`:** tools that start the frontend often set `PORT`; sharing it put
+  both processes on 3000 during testing.
+- **Build:** esbuild bundles `src/server` into `dist/server.cjs` (resolves the `@/` alias; packages stay external).
+- **Trade-off:** two processes to run and deploy, and one extra local hop for each browser API call.
+- **No schema or migration changes.**

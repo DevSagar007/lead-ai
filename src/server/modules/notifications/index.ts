@@ -1,8 +1,8 @@
 /**
  * Notifications module — public API.
- * Owns: the IntegrationLog table and the Slack client.
- * Depends on: shared only (reads the Lead row it notifies about).
+ * Owns: the IntegrationLog table and the Slack message for a HOT lead.
+ * Depends on: the Slack integration and shared (reads the Lead row it notifies about).
  */
-import "server-only";
-export type * from "./types";
-export { notifyHotLead, notifyHotLeadSafely, slackConfigured } from "./service";
+export type * from "./notification.types";
+export { notifyHotLead, notifyHotLeadSafely, slackConfigured, getNotificationStatus } from "./notification.service";
+export { createNotificationRouter } from "./notification.routes";

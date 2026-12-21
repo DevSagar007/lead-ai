@@ -6,8 +6,8 @@ but every line must be explainable in the follow-up interview.
 ## Scoring rubric (drives every priority decision)
 | Area | Marks | Where it lives |
 |---|---|---|
-| Third-party integration | 25 | `src/server/modules/notifications/` |
-| AI integration | 25 | `src/server/modules/analysis/` |
+| Third-party integration | 25 | `src/server/modules/notifications/`, `src/server/integrations/slack/` |
+| AI integration | 25 | `src/server/modules/analysis/`, `src/server/integrations/anthropic/` |
 | Business logic & problem-solving | 20 | `src/server/modules/leads/`, `src/server/workflows/` |
 | Code quality & technical implementation | 20 | everywhere: types, validation, tests |
 | Documentation & explanation | 10 | `README.md`, `docs/DECISIONS.md` |
@@ -15,7 +15,7 @@ but every line must be explainable in the follow-up interview.
 UI polish is NOT scored. Functionality + sound reasoning is.
 
 ## Stack (decided)
-- Next.js (App Router) + TypeScript — one repo, API routes + simple UI
+- Node.js + Express 5 API (`src/server`, port 4000) + Next.js (App Router) frontend (port 3000); `/api/*` is rewritten to Express
 - Prisma ORM + SQLite (dev, zero-setup for reviewers); Postgres-ready via `DATABASE_URL`
 - Zod for every input boundary (HTTP body, AI output, third-party responses)
 - AI: Anthropic Claude API (`@anthropic-ai/sdk`), structured JSON output
@@ -35,7 +35,9 @@ UI polish is NOT scored. Functionality + sound reasoning is.
 - AI or integration failure must NEVER fail lead creation. Lead saves first; enrichment is best-effort and recorded.
 - Validate everything crossing a boundary with Zod. Never trust AI output shape.
 - Small commits with clear messages — reviewers read history.
-- Client/server split: browser code in `src/client`, server-only code in `src/server` (entry points `import "server-only"`),
-  pure shared code in `src/shared`, routing only in `src/app`. Client never imports server.
-- Modular monolith: `app/proxy → workflows → modules → shared`. Use another module only through its
-  `index.ts`/`types.ts`; cross-module flows go in `src/server/workflows/`. `test/architecture.test.ts` enforces this.
+- Two processes: the Express API (`src/server`) and the Next.js frontend (`src/app`, `src/client`). The frontend
+  reaches the API over HTTP only, never by import. Pure shared code lives in `src/shared`.
+- Modular monolith API: `server.ts → app.ts → workflows → modules → integrations → shared/config`. Inside a module:
+  routes → controller → service → repository (only repositories use Prisma). Use another module only through its
+  `index.ts`/`<name>.types.ts`; cross-module flows go in `src/server/workflows/` and are injected by `app.ts`.
+  `test/architecture.test.ts` enforces this.

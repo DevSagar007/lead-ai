@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prisma } from "@/server/shared/db";
+import { prisma } from "@/server/shared/db/prisma";
 import { analyzeLead, type ParseFn } from "@/server/modules/analysis";
 
 const analysis = {

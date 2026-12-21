@@ -1,10 +1,10 @@
 /**
  * Analysis module — public API.
  * Owns: the AI columns on Lead (category, categoryRank, aiSummary, aiNextAction, aiRaw,
- * analysisStatus, analysisError, analyzedAt) and the Claude client.
- * Depends on: leads (types, categoryRank), shared.
+ * analysisStatus, analysisError, analyzedAt), the prompt and the output schema.
+ * Depends on: leads (getLead, categoryRank), the Anthropic integration, shared.
  */
-import "server-only";
-export type * from "./types";
-export { LeadAnalysisSchema } from "./validation";
-export { analyzeLead } from "./service";
+export type * from "./analysis.types";
+export { LeadAnalysisSchema } from "./analysis.validation";
+export { analyzeLead } from "./analysis.service";
+export { createAnalysisRouter } from "./analysis.routes";

@@ -6,7 +6,7 @@ vi.hoisted(() => {
   process.env.SLACK_CHANNEL_ID = "C123";
 });
 
-import { prisma } from "@/server/shared/db";
+import { prisma } from "@/server/shared/db/prisma";
 import { notifyHotLead } from "@/server/modules/notifications";
 import type { SlackDeps } from "@/server/modules/notifications";
 

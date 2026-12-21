@@ -11,7 +11,7 @@ const { analyzeLead, notifyHotLeadSafely } = vi.hoisted(() => ({
 vi.mock("@/server/modules/analysis", () => ({ analyzeLead }));
 vi.mock("@/server/modules/notifications", () => ({ notifyHotLeadSafely }));
 
-import { AppError } from "@/server/shared/errors";
+import { AppError } from "@/server/shared/errors/app-error";
 import { enrichLead, enrichLeadInBackground } from "@/server/workflows/lead-enrichment";
 
 beforeEach(() => {

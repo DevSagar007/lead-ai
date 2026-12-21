@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AppError } from "@/server/shared/errors";
-import { getLead } from "@/server/modules/leads";
+import type { LeadDetailDto, NotificationStatusDto } from "@/shared/leads/api-types";
+import { parseAiRaw } from "@/shared/leads/api-types";
 import { ArrowLeft } from "lucide-react";
 import { CategoryBadge, StatusBadge } from "@/client/components/lead-badges";
 import { Button } from "@/client/components/ui/button";
@@ -10,22 +10,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/client/components/ui
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { LeadActions } from "@/client/features/leads/LeadActions";
 import { AnalysisPanel } from "@/client/features/analysis/AnalysisPanel";
-import { LeadAnalysisSchema } from "@/server/modules/analysis";
 import { IntegrationPanel } from "@/client/features/notifications/IntegrationPanel";
-import { slackConfigured } from "@/server/modules/notifications";
+import { BackendError, backendGet } from "../../_lib/backend";
 
 type Params = PageProps<"/leads/[id]">["params"];
-
-/** aiRaw is our own validated JSON, but parse defensively anyway. */
-function parseRaw(aiRaw: string | null) {
-  if (!aiRaw) return null;
-  try {
-    const parsed = LeadAnalysisSchema.safeParse(JSON.parse(aiRaw));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
-}
 
 export default function LeadDetailPage({ params }: PageProps<"/leads/[id]">) {
   return (
@@ -37,14 +25,16 @@ export default function LeadDetailPage({ params }: PageProps<"/leads/[id]">) {
 
 async function LeadDetail({ params }: { params: Params }) {
   const { id } = await params;
-  let lead;
-  try {
-    lead = await getLead(id);
-  } catch (err) {
-    if (err instanceof AppError && err.code === "NOT_FOUND") notFound();
-    throw err;
-  }
-  const raw = parseRaw(lead.aiRaw);
+  const path = `/api/leads/${encodeURIComponent(id)}`;
+  const [res, status] = await Promise.all([
+    backendGet<LeadDetailDto>(path),
+    backendGet<NotificationStatusDto>("/api/notifications/status"),
+  ]);
+  if (!res.ok && res.status === 404) notFound();
+  if (!res.ok) throw new BackendError(res.status, path);
+  if (!status.ok) throw new BackendError(status.status, "/api/notifications/status");
+  const lead = res.data;
+  const raw = parseAiRaw(lead.aiRaw);
 
   return (
     <div className="flex flex-col gap-6">
@@ -74,7 +64,7 @@ async function LeadDetail({ params }: { params: Params }) {
                 <dt className="text-muted-foreground">Company</dt>
                 <dd>{lead.company ?? "—"}</dd>
                 <dt className="text-muted-foreground">Created</dt>
-                <dd>{lead.createdAt.toLocaleString()}</dd>
+                <dd>{new Date(lead.createdAt).toLocaleString()}</dd>
               </dl>
             </CardContent>
           </Card>
@@ -99,20 +89,20 @@ async function LeadDetail({ params }: { params: Params }) {
             nextAction={lead.aiNextAction}
             reasoning={raw?.reasoning ?? null}
             confidence={raw?.confidence ?? null}
-            analyzedAt={lead.analyzedAt?.toISOString() ?? null}
+            analyzedAt={lead.analyzedAt}
           />
 
           <IntegrationPanel
             leadId={lead.id}
             isHot={lead.category === "HOT"}
-            configured={slackConfigured()}
+            configured={status.data.slack.configured}
             logs={lead.integrationLogs.map((l) => ({
               id: l.id,
               success: l.success,
               statusCode: l.statusCode,
               error: l.error,
               attempts: l.attempts,
-              createdAt: l.createdAt.toISOString(),
+              createdAt: l.createdAt,
             }))}
           />
 

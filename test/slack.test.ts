@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  buildHotLeadPayload,
-  escapeSlack,
-  postSlackMessage,
-} from "@/server/modules/notifications/slack-client";
-import type { SlackDeps } from "@/server/modules/notifications/types";
+import { escapeSlack, postSlackMessage, type SlackDeps } from "@/server/integrations/slack/slack.client";
+import { buildHotLeadPayload } from "@/server/modules/notifications/notification.message";
 
 const config = { token: "xoxb-test", channel: "C123" };
 const payload = { channel: "C123", text: "hi" };

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { prisma } from "@/server/shared/db";
+import { prisma } from "@/server/shared/db/prisma";
 import { getLeadStats } from "@/server/modules/leads";
 
 beforeEach(async () => {

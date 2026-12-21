@@ -1,12 +1,8 @@
-import { describe, expect, it } from "vitest";
-import {
-  RateLimiter,
-  checkBasicAuth,
-  clientIp,
-  isAllowedOrigin,
-  safeEqual,
-} from "@/server/shared/security/guards";
-import { MAX_BODY_BYTES, readJson } from "@/server/shared/http";
+import { describe, expect, it, vi } from "vitest";
+import { checkBasicAuth, safeEqual } from "@/shared/security/basic-auth";
+import { RateLimiter } from "@/server/shared/utils/rate-limiter";
+import { clientIp, isAllowedOrigin } from "@/server/shared/utils/request";
+import { BackgroundTasks } from "@/server/shared/utils/background-tasks";
 
 const basic = (s: string) => `Basic ${btoa(s)}`;
 
@@ -41,14 +37,18 @@ describe("safeEqual", () => {
 });
 
 describe("isAllowedOrigin", () => {
-  it("allows same-origin and requests without Origin", () => {
-    expect(isAllowedOrigin("http://localhost:3000", "localhost:3000")).toBe(true);
-    expect(isAllowedOrigin(null, "localhost:3000")).toBe(true);
+  const FRONTEND = ["http://localhost:3000"];
+
+  it("allows the API's own host, the configured frontend and requests without Origin", () => {
+    expect(isAllowedOrigin("http://localhost:4000", "localhost:4000", FRONTEND)).toBe(true);
+    expect(isAllowedOrigin("http://localhost:3000", "localhost:4000", FRONTEND)).toBe(true); // proxied by Next.js
+    expect(isAllowedOrigin(undefined, "localhost:4000", FRONTEND)).toBe(true);
   });
 
   it("blocks cross-site and malformed origins", () => {
-    expect(isAllowedOrigin("https://evil.example", "localhost:3000")).toBe(false);
-    expect(isAllowedOrigin("null", "localhost:3000")).toBe(false);
+    expect(isAllowedOrigin("https://evil.example", "localhost:4000", FRONTEND)).toBe(false);
+    expect(isAllowedOrigin("null", "localhost:4000", FRONTEND)).toBe(false);
+    expect(isAllowedOrigin("http://localhost:3000.evil.example", "localhost:4000", FRONTEND)).toBe(false);
   });
 });
 
@@ -67,32 +67,39 @@ describe("RateLimiter", () => {
 });
 
 describe("clientIp", () => {
-  it("uses the first X-Forwarded-For entry", () => {
-    expect(clientIp(new Headers({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe("1.2.3.4");
-    expect(clientIp(new Headers())).toBe("unknown");
+  it("uses the first X-Forwarded-For entry, then X-Real-IP, then the socket address", () => {
+    expect(clientIp({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }, "9.9.9.9")).toBe("1.2.3.4");
+    expect(clientIp({ "x-real-ip": "5.6.7.8" }, "9.9.9.9")).toBe("5.6.7.8");
+    expect(clientIp({}, "9.9.9.9")).toBe("9.9.9.9");
+    expect(clientIp({})).toBe("unknown");
   });
 });
 
-describe("readJson", () => {
-  const req = (body: string, headers: Record<string, string> = { "content-type": "application/json" }) =>
-    new Request("http://x/api", { method: "POST", body, headers });
-
-  it("parses a normal JSON body", async () => {
-    expect(await readJson(req('{"a":1}'))).toEqual({ a: 1 });
+describe("BackgroundTasks", () => {
+  it("runs a task after the current call returns and tracks it until it settles", async () => {
+    const tasks = new BackgroundTasks();
+    const order: string[] = [];
+    tasks.run(async () => void order.push("task"));
+    order.push("caller");
+    expect(tasks.size).toBe(1);
+    expect(await tasks.drain(1000)).toBe(0);
+    expect(order).toEqual(["caller", "task"]);
   });
 
-  it("requires a JSON content type", async () => {
-    await expect(readJson(req('{"a":1}', { "content-type": "text/plain" }))).rejects.toMatchObject({
-      code: "UNSUPPORTED_MEDIA_TYPE",
+  it("logs a failing task instead of throwing", async () => {
+    const tasks = new BackgroundTasks();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    tasks.run(async () => {
+      throw new Error("boom");
     });
+    expect(await tasks.drain(1000)).toBe(0);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 
-  it("rejects oversized bodies even without a Content-Length header", async () => {
-    const big = JSON.stringify({ message: "x".repeat(MAX_BODY_BYTES) });
-    await expect(readJson(req(big))).rejects.toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
-  });
-
-  it("turns malformed JSON into a validation error", async () => {
-    await expect(readJson(req("{oops"))).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+  it("drain stops waiting at the deadline and reports what is still running", async () => {
+    const tasks = new BackgroundTasks();
+    tasks.run(() => new Promise(() => {})); // never settles
+    expect(await tasks.drain(20)).toBe(1);
   });
 });
