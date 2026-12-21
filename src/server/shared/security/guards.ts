@@ -2,6 +2,7 @@
  * Small, dependency-free request guards used by src/proxy.ts.
  * Pure functions so they can be unit-tested without a server.
  */
+import "server-only";
 
 /** Compares two strings in time that doesn't depend on where they differ. */
 export function safeEqual(a: string, b: string): boolean {

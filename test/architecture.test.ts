@@ -1,6 +1,9 @@
 /**
- * Guards the modular-monolith boundaries by reading import statements:
- *   app / proxy → workflows → modules → shared
+ * Guards the architecture by reading import statements.
+ *
+ * Client/server split:  src/client (browser) · src/server (server-only) · src/shared (pure, both)
+ *                       src/app composes them (routing, pages, route handlers).
+ * Server layering:      app / proxy → workflows → modules → server/shared
  * Modules talk to each other only through their public files (index.ts, types.ts),
  * and the module graph must stay acyclic. A failing test here means a new import
  * crossed a boundary.
@@ -23,10 +26,29 @@ const ALLOWED_MODULE_DEPS: Record<Module, Module[]> = {
 
 /** Files other layers may import from a module. */
 const PUBLIC_FILES = new Set(["", "index", "types"]);
-/** Pure files: no DB, no server-only. Client components may import only these. */
-const CLIENT_SAFE_FILES = new Set(["types", "rules"]);
+/** Packages that must never reach the browser bundle. */
+const SERVER_PACKAGES = /^(server-only|@prisma\/client|@anthropic-ai\/sdk|node:)/;
+
+/** Server entry points and files that hold secrets, the DB or an external SDK. */
+const MUST_BE_SERVER_ONLY = [
+  "server/shared/db.ts",
+  "server/shared/env.ts",
+  "server/shared/errors.ts",
+  "server/shared/http.ts",
+  "server/shared/security/guards.ts",
+  ...MODULES.flatMap((m) => [`server/modules/${m}/index.ts`, `server/modules/${m}/service.ts`]),
+  "server/modules/analysis/ai-client.ts",
+  "server/modules/notifications/slack-client.ts",
+];
 
 type SourceFile = { file: string; imports: string[] };
+
+function walkAll(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    return e.isDirectory() ? walkAll(p) : [p];
+  });
+}
 
 function walk(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -57,7 +79,10 @@ function moduleOf(p: string): { name: Module; file: string } | null {
   return m ? { name: m[1] as Module, file: m[2] ?? "" } : null;
 }
 
-const isClient = (file: string) => /^["']use client["']/.test(fs.readFileSync(path.join(SRC, file), "utf8"));
+const read = (file: string) => fs.readFileSync(path.join(SRC, file), "utf8");
+const isClient = (file: string) => /^["']use client["']/.test(read(file));
+/** Uses React state/effects/router or DOM event handlers: only works in the browser. */
+const needsBrowser = (file: string) => /\buse(State|Effect|Router|Reducer|Ref|ApiAction|RefreshWhile)\(|\bon(Click|Change|Submit)=/.test(read(file));
 
 describe("architecture boundaries", () => {
   it("finds every module", () => {
@@ -71,7 +96,7 @@ describe("architecture boundaries", () => {
   it("shared code depends on no feature module, workflow or UI", () => {
     const bad = files
       .filter((f) => f.file.startsWith("server/shared/"))
-      .flatMap((f) => f.imports.filter((i) => /^@\/(server\/(modules|workflows)|app|components)\b/.test(i)).map((i) => `${f.file} → ${i}`));
+      .flatMap((f) => f.imports.filter((i) => /^@\/(server\/(modules|workflows)|app|client)\b/.test(i)).map((i) => `${f.file} → ${i}`));
     expect(bad).toEqual([]);
   });
 
@@ -81,7 +106,7 @@ describe("architecture boundaries", () => {
       const self = moduleOf(f.file.replace(/\.tsx?$/, ""));
       if (!self) continue;
       for (const i of f.imports) {
-        if (/^@\/(server\/workflows|app|components)\b/.test(i)) bad.push(`${f.file} → ${i} (modules must not depend on upper layers)`);
+        if (/^@\/(server\/workflows|app|client)\b/.test(i)) bad.push(`${f.file} → ${i} (modules must not depend on upper layers)`);
         const dep = moduleOf(i);
         if (!dep || dep.name === self.name) continue;
         if (!ALLOWED_MODULE_DEPS[self.name].includes(dep.name)) bad.push(`${f.file} → ${i} (${self.name} may not depend on ${dep.name})`);
@@ -119,32 +144,54 @@ describe("architecture boundaries", () => {
     expect(bad).toEqual([]);
   });
 
-  it("client components import only client-safe module files", () => {
+  it("client code never imports server code or server packages", () => {
     const bad = files
-      .filter((f) => isClient(f.file))
+      .filter((f) => f.file.startsWith("client/"))
+      .flatMap((f) => f.imports.filter((i) => /^@\/(server|app)\b/.test(i) || SERVER_PACKAGES.test(i)).map((i) => `${f.file} → ${i}`));
+    expect(bad).toEqual([]);
+  });
+
+  it("shared code is pure: no client, server, framework or Node imports", () => {
+    const bad = files
+      .filter((f) => f.file.startsWith("shared/"))
       .flatMap((f) =>
         f.imports
-          .filter((i) => i.startsWith("@/server/"))
-          .filter((i) => {
-            const dep = moduleOf(i);
-            return !dep || !CLIENT_SAFE_FILES.has(dep.file);
-          })
+          .filter((i) => !i.startsWith("@/shared/") && !i.startsWith("."))
           .map((i) => `${f.file} → ${i}`),
       );
     expect(bad).toEqual([]);
   });
 
-  it("client-safe files stay pure (no DB, no server-only, no services)", () => {
+  it("server code never imports client or app code", () => {
     const bad = files
-      .filter((f) => {
-        const m = moduleOf(f.file.replace(/\.tsx?$/, ""));
-        return m && CLIENT_SAFE_FILES.has(m.file);
-      })
-      .flatMap((f) =>
-        f.imports
-          .filter((i) => i === "server-only" || i === "@prisma/client" || i.startsWith("@/server/shared") || /\/(service|index)$/.test(i) || moduleOf(i)?.file === "")
-          .map((i) => `${f.file} → ${i}`),
-      );
+      .filter((f) => f.file.startsWith("server/"))
+      .flatMap((f) => f.imports.filter((i) => /^@\/(client|app)\b/.test(i)).map((i) => `${f.file} → ${i}`));
     expect(bad).toEqual([]);
+  });
+
+  it("server entry points and SDK clients import server-only", () => {
+    const missing = MUST_BE_SERVER_ONLY.filter((f) => !/^import "server-only";$/m.test(read(f)));
+    expect(missing).toEqual([]);
+  });
+
+  it('"use client" lives only in src/client, on files that need the browser', () => {
+    const misplaced = files.filter((f) => isClient(f.file) && !f.file.startsWith("client/")).map((f) => f.file);
+    expect(misplaced).toEqual([]);
+    const unneeded = files.filter((f) => isClient(f.file) && !needsBrowser(f.file)).map((f) => f.file);
+    expect(unneeded).toEqual([]);
+  });
+
+  it("components that need the browser are marked \"use client\"", () => {
+    // Hooks and lib files are only imported by client components, so they inherit the boundary.
+    const unmarked = files
+      .filter((f) => /^client\/(components|features)\/.*\.tsx$/.test(f.file) && needsBrowser(f.file) && !isClient(f.file))
+      .map((f) => f.file);
+    expect(unmarked).toEqual([]);
+  });
+
+  it("app/ holds only routing, pages and route handlers", () => {
+    const allowed = /^app\/(.*\/)?(page|layout|route|loading|error|not-found)\.tsx?$|^app\/(globals\.css|favicon\.ico)$/;
+    const all = walkAll(path.join(SRC, "app")).map((p) => path.relative(SRC, p).split(path.sep).join("/"));
+    expect(all.filter((p) => !allowed.test(p))).toEqual([]);
   });
 });

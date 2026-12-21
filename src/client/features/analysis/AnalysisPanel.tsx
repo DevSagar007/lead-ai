@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Badge } from "@/components/Badge";
+import { Badge } from "@/client/components/Badge";
+import { useApiAction } from "@/client/hooks/useApiAction";
+import { useRefreshWhile } from "@/client/hooks/useRefreshWhile";
 
 type Props = {
   leadId: string;
@@ -21,42 +22,21 @@ const MAX_POLLS = 20; // ~40s, longer than the AI timeout
 
 export function AnalysisPanel(props: Props) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [polls, setPolls] = useState(0);
+  const { busy, error, run } = useApiAction();
 
   // Analysis runs in the background after create/edit: refresh until it lands.
-  useEffect(() => {
-    if (props.status !== "PENDING" || polls >= MAX_POLLS) return;
-    const t = setTimeout(() => {
-      setPolls((n) => n + 1);
-      router.refresh();
-    }, POLL_MS);
-    return () => clearTimeout(t);
-  }, [props.status, polls, router]);
+  const { exhausted } = useRefreshWhile(props.status === "PENDING", { intervalMs: POLL_MS, maxPolls: MAX_POLLS });
 
   async function reanalyze() {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/leads/${props.leadId}/analyze`, { method: "POST" });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        setError(data?.error?.message ?? "Request failed");
-      }
-      router.refresh();
-    } catch {
-      setError("Network error — please try again");
-    } finally {
-      setBusy(false);
-    }
+    // Refresh on success and on API errors (the failure is stored on the lead), not on network errors.
+    if (await run(`/api/leads/${props.leadId}/analyze`, { method: "POST" })) router.refresh();
   }
 
   return (
     <div className="card">
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
         <h2 style={{ margin: 0 }}>AI analysis</h2>
-        <button className="btn" onClick={reanalyze} disabled={busy || (props.status === "PENDING" && polls < MAX_POLLS)}>
+        <button className="btn" onClick={reanalyze} disabled={busy || (props.status === "PENDING" && !exhausted)}>
           {busy ? "Analysing…" : "Re-analyze"}
         </button>
       </div>
@@ -91,7 +71,7 @@ export function AnalysisPanel(props: Props) {
         </div>
       ) : props.status === "FAILED" ? (
         <p className="alert">Analysis unavailable: {props.error ?? "unknown error"}</p>
-      ) : polls >= MAX_POLLS ? (
+      ) : exhausted ? (
         <p className="muted">Analysis is taking longer than expected. Try Re-analyze.</p>
       ) : (
         <p className="muted">Analysing lead…</p>

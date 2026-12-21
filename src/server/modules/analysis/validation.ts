@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LEAD_CATEGORIES } from "@/server/modules/leads/types";
+import { LEAD_CATEGORIES } from "@/shared/leads/types";
 
 /**
  * Shape we ask the model for. Kept free of length/range constraints because the

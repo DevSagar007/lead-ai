@@ -6,7 +6,7 @@ import {
   LEAD_STATUSES,
   LeadListQuerySchema,
 } from "@/server/modules/leads";
-import { Badge } from "@/components/Badge";
+import { Badge } from "@/client/components/Badge";
 
 // The shell renders instantly; the DB-backed list streams in (required by cacheComponents).
 export default function LeadsPage({ searchParams }: PageProps<"/">) {

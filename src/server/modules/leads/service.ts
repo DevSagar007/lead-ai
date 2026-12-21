@@ -2,7 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/shared/db";
 import { AppError } from "@/server/shared/errors";
-import { canTransition } from "./rules";
+import { canTransition } from "@/shared/leads/rules";
 import type {
   LeadCreateInput,
   LeadListQuery,

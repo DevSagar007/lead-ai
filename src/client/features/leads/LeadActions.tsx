@@ -2,42 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { canTransition } from "@/server/modules/leads/rules";
-import { LEAD_STATUSES, type LeadStatusValue } from "@/server/modules/leads/types";
-import { LeadForm, type LeadFormValues } from "@/components/LeadForm";
+import { canTransition } from "@/shared/leads/rules";
+import { LEAD_STATUSES, type LeadStatusValue } from "@/shared/leads/types";
+import { useApiAction } from "@/client/hooks/useApiAction";
+import { LeadForm, type LeadFormValues } from "./LeadForm";
 
 type Props = { lead: LeadFormValues & { id: string; status: LeadStatusValue } };
 
 export function LeadActions({ lead }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run } = useApiAction();
 
   // Same rule the server enforces — the UI only offers valid moves.
   const allowed = LEAD_STATUSES.filter((s) => canTransition(lead.status, s));
 
   async function call(method: "PATCH" | "DELETE", body?: unknown) {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/leads/${lead.id}`, {
-        method,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => null);
-        setError(data?.error?.message ?? "Request failed");
-        return false;
-      }
-      return true;
-    } catch {
-      setError("Network error — please try again");
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    const result = await run(`/api/leads/${lead.id}`, { method, body });
+    return Boolean(result?.ok);
   }
 
   async function changeStatus(status: string) {

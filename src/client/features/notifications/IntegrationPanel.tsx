@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useApiAction } from "@/client/hooks/useApiAction";
 
 type Log = {
   id: string;
@@ -27,25 +28,20 @@ const SKIP_MESSAGES: Record<string, string> = {
 
 export function IntegrationPanel({ leadId, isHot, configured, logs }: Props) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const { busy, error, run } = useApiAction();
+  const [info, setInfo] = useState<string | null>(null);
+  const message = error ?? info;
 
   const sent = logs.some((l) => l.success);
 
   async function retry() {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await fetch(`/api/leads/${leadId}/notify`, { method: "POST" });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) setMessage(data?.error?.message ?? "Request failed");
-      else if (data?.status === "SKIPPED") setMessage(SKIP_MESSAGES[data.reason] ?? "Skipped");
-      router.refresh();
-    } catch {
-      setMessage("Network error — please try again");
-    } finally {
-      setBusy(false);
+    setInfo(null);
+    const result = await run<{ status: string; reason?: string }>(`/api/leads/${leadId}/notify`, { method: "POST" });
+    if (!result) return;
+    if (result.ok && result.data?.status === "SKIPPED") {
+      setInfo(SKIP_MESSAGES[result.data.reason ?? ""] ?? "Skipped");
     }
+    router.refresh();
   }
 
   return (

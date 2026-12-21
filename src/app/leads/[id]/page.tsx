@@ -3,11 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AppError } from "@/server/shared/errors";
 import { getLead } from "@/server/modules/leads";
-import { Badge } from "@/components/Badge";
-import { LeadActions } from "@/components/LeadActions";
-import { AnalysisPanel } from "@/components/AnalysisPanel";
+import { Badge } from "@/client/components/Badge";
+import { LeadActions } from "@/client/features/leads/LeadActions";
+import { AnalysisPanel } from "@/client/features/analysis/AnalysisPanel";
 import { LeadAnalysisSchema } from "@/server/modules/analysis";
-import { IntegrationPanel } from "@/components/IntegrationPanel";
+import { IntegrationPanel } from "@/client/features/notifications/IntegrationPanel";
 import { slackConfigured } from "@/server/modules/notifications";
 
 type Params = PageProps<"/leads/[id]">["params"];

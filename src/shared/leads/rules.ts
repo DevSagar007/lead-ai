@@ -1,3 +1,4 @@
+/** Status pipeline and ranking rules. Shared: the server enforces them, the UI uses them to offer only valid moves. */
 import type { LeadCategoryValue, LeadStatusValue } from "./types";
 
 /** Pipeline order. A lead moves forward (skipping is fine), never backward. */

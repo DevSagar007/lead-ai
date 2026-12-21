@@ -3,7 +3,8 @@
  * Owns: lead contact fields and the status pipeline (CRUD, validation, transition rules).
  * Depends on: shared only.
  */
-export * from "./types";
+import "server-only";
+export * from "@/shared/leads/types";
 export {
   LeadCreateSchema,
   LeadUpdateSchema,
@@ -12,5 +13,5 @@ export {
   type LeadUpdateInput,
   type LeadListQuery,
 } from "./validation";
-export { canTransition, categoryRank } from "./rules";
+export { canTransition, categoryRank } from "@/shared/leads/rules";
 export { createLead, listLeads, getLead, updateLead, deleteLead } from "./service";

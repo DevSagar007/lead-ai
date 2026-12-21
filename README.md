@@ -41,9 +41,10 @@ npm run dev                   # http://localhost:3000
 Run the checks:
 
 ```bash
-npm test          # 101 tests (uses a separate prisma/test.db, never your dev data)
+npm test              # 106 tests (uses a separate prisma/test.db, never your dev data)
 npm run lint
 npm run build
+npm run check:bundle  # after build: fails if Prisma, AI/Slack code or secret names reach the browser bundle
 ```
 
 **The app runs without any API keys.** Without `ANTHROPIC_API_KEY`, leads are saved and analysis
@@ -74,8 +75,19 @@ Secrets are read only on the server, never prefixed `NEXT_PUBLIC_`, never logged
 
 ## Architecture
 
-The backend is a **modular monolith**: one deployable app, split into feature modules with
-explicit public APIs and one-way dependencies.
+Code is split by **where it runs**, and the backend is a **modular monolith** (one deployable app,
+split into feature modules with explicit public APIs and one-way dependencies).
+
+| Folder | Runs in | Holds |
+|---|---|---|
+| `src/app/` | both (framework) | routing only: pages that compose UI with server data, layout, API route handlers |
+| `src/client/` | browser | UI components, hooks, client state and interaction, the browser-side API caller |
+| `src/server/` | server only | business logic, database, AI and Slack clients, validation, server utilities |
+| `src/shared/` | both | pure lead domain code (statuses, categories, transition rules): no React, DB or secrets |
+
+The browser bundle never gets Prisma, the Anthropic SDK, the Slack client or secrets:
+server entry points `import "server-only"` (the build fails if a client file imports them),
+`test/architecture.test.ts` checks the imports, and `npm run check:bundle` scans the built browser files.
 
 ```mermaid
 flowchart LR
@@ -97,13 +109,21 @@ flowchart LR
 src/
   proxy.ts                          login, same-origin check, rate limits (runs before every request)
   app/                              pages + thin route handlers (parse → validate → module call → response)
-  components/                       client UI: forms, analysis panel, Slack panel
-  server/
+  client/                           browser code ("use client" only on interactive components)
+    components/Badge.tsx            presentational, usable from server pages too
+    features/leads/                 LeadForm, LeadActions (status, edit, delete)
+    features/analysis/              AnalysisPanel (polls until AI analysis lands, Re-analyze)
+    features/notifications/         IntegrationPanel (Slack log, Send/Retry)
+    hooks/                          useApiAction (busy/error for API buttons), useRefreshWhile (polling)
+    lib/api.ts                      typed fetch to our own JSON API
+  shared/
+    leads/types.ts  leads/rules.ts  statuses, categories, canTransition, categoryRank
+  server/                           every entry point imports "server-only"
     shared/                         cross-cutting code, no feature knowledge
       db.ts  env.ts  errors.ts  http.ts  security/guards.ts
     modules/
       leads/                        lead CRUD + status pipeline
-        index.ts  types.ts  validation.ts  rules.ts  service.ts
+        index.ts  validation.ts  service.ts          (types + rules come from src/shared/leads)
       analysis/                     Claude analysis → category, summary, next action
         index.ts  types.ts  validation.ts  prompt.ts  ai-client.ts  service.ts
       notifications/                Slack notification for HOT leads + IntegrationLog
@@ -112,6 +132,7 @@ src/
       lead-enrichment.ts            analyse a lead, then notify if HOT (the only cross-module flow)
 prisma/                             schema, migrations, seed
 test/                               unit, DB-backed integration, HTTP contract and architecture tests
+scripts/check-client-bundle.mjs     post-build scan of the browser bundle
 ```
 
 | Module | Owns | Public API (`index.ts`) | Depends on |
@@ -123,7 +144,11 @@ test/                               unit, DB-backed integration, HTTP contract a
 **Boundary rules** (enforced by `test/architecture.test.ts`):
 - Dependencies point one way: `app/proxy → workflows → modules → shared`. The module graph is acyclic.
 - Other code uses a module only through its `index.ts` or `types.ts`; inside a module, files use relative imports.
-- Client components import only pure files (`types.ts`, `rules.ts`): no database code reaches the browser.
+- `src/client` never imports `src/server`, `src/app`, `server-only`, Prisma, the AI SDK or Node modules.
+- `src/shared` imports nothing outside itself; `src/server` never imports `src/client` or `src/app`.
+- `"use client"` appears only in `src/client`, only on components that use state, effects, the router or event handlers.
+- Server entry points (`index.ts`, services, DB, env, AI and Slack clients, HTTP helpers) import `server-only`.
+- `src/app` contains only routing files (`page`, `layout`, `route`, …).
 - Route handlers never touch the database directly.
 
 **Request flow for a new lead:** `POST /api/leads` → proxy checks → Zod validation → lead saved →
@@ -239,14 +264,14 @@ prompt-injection handling · Slack vs other integrations · security layers.
 
 ## Testing
 
-101 tests (`npm test`):
+106 tests (`npm test`):
 - **Validation & business rules:** schemas, status transitions, ranking
 - **AI:** success, malformed/oversized output, refusal, truncation, auth/rate-limit/timeout errors, prompt delimiting (Claude SDK mocked)
 - **Slack:** Bearer auth, `ok:false`, Retry-After, backoff, timeouts, no-retry cases, escaping (fetch mocked)
 - **Integration (real SQLite test DB):** analysis is stored or failure recorded, stale results dropped, Slack idempotency and retry logging
 - **Security:** Basic auth, origin check, rate limiter, body size and content-type
 - **HTTP contract:** every endpoint called through its real route handler: status codes, response shapes, error bodies
-- **Architecture:** module boundaries and dependency direction (fails if a new import breaks them)
+- **Architecture:** client/server/shared split, module boundaries and dependency direction (fails if a new import breaks them)
 
 ---
 

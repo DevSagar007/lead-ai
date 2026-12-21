@@ -1,4 +1,4 @@
-import { LeadForm } from "@/components/LeadForm";
+import { LeadForm } from "@/client/features/leads/LeadForm";
 
 export default function NewLeadPage() {
   return (

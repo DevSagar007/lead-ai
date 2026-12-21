@@ -129,3 +129,23 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
   route handler. No new dependency was needed.
 - **Unchanged:** endpoints, request/response shapes, status codes, database schema and migrations.
   `test/api.test.ts` was written against the old code first and passes unchanged after the move.
+
+## 18. Client / server / shared folders
+- **Decision:** `src/client` (browser), `src/server` (server-only), `src/shared` (pure, both), and
+  `src/app` only for routing (pages, layout, route handlers).
+- **Why:** the risk in a Next.js app is a client component importing a server file and pulling Prisma,
+  the AI SDK or a secret into the browser. Separate folders make the side obvious from the path, and the
+  rule "client never imports server" is easy to check.
+- **`src/shared` exists** because the status rules are used on both sides: the server enforces them and
+  the status dropdown shows only valid moves. They are pure functions with no imports.
+- **Three layers of protection:** `import "server-only"` on server entry points (Next.js fails the build
+  if a client file reaches one; checked by temporarily adding such an import), `test/architecture.test.ts`
+  (import rules), and `npm run check:bundle` (scans `.next/static` after a build for Prisma, Anthropic,
+  Slack and secret names).
+- **`"use client"` only where needed:** LeadForm, LeadActions, AnalysisPanel, IntegrationPanel. `Badge`
+  has no state, so it renders on the server too. Hooks and `lib/api.ts` are only imported from client
+  components, so they need no directive.
+- **Seed script:** the seed imports the AI client, which is now `server-only`, so it runs with
+  `tsx --conditions=react-server` (the same condition Next.js uses on the server).
+- **Behaviour unchanged:** browser fetch logic moved into `useApiAction`/`lib/api.ts` with the same
+  messages and refresh rules; API routes untouched.

@@ -1,3 +1,4 @@
+import "server-only";
 import { AppError } from "@/server/shared/errors";
 
 /** A lead is a few KB at most; anything bigger is a mistake or an attack. */

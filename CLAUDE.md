@@ -35,5 +35,7 @@ UI polish is NOT scored. Functionality + sound reasoning is.
 - AI or integration failure must NEVER fail lead creation. Lead saves first; enrichment is best-effort and recorded.
 - Validate everything crossing a boundary with Zod. Never trust AI output shape.
 - Small commits with clear messages — reviewers read history.
+- Client/server split: browser code in `src/client`, server-only code in `src/server` (entry points `import "server-only"`),
+  pure shared code in `src/shared`, routing only in `src/app`. Client never imports server.
 - Modular monolith: `app/proxy → workflows → modules → shared`. Use another module only through its
   `index.ts`/`types.ts`; cross-module flows go in `src/server/workflows/`. `test/architecture.test.ts` enforces this.

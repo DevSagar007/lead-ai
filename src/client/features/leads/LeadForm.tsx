@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { NETWORK_ERROR, REQUEST_FAILED, apiRequest } from "@/client/lib/api";
 
 export type LeadFormValues = {
   name: string;
@@ -9,10 +10,6 @@ export type LeadFormValues = {
   phone: string;
   company: string;
   message: string;
-};
-
-type ApiError = {
-  error: { code: string; message: string; details?: { path?: string; field?: string; message?: string }[] | { field?: string } };
 };
 
 const EMPTY: LeadFormValues = { name: "", email: "", phone: "", company: "", message: "" };
@@ -42,30 +39,28 @@ export function LeadForm({
     setFieldErrors({});
     setFormError(null);
     try {
-      const res = await fetch(leadId ? `/api/leads/${leadId}` : "/api/leads", {
+      const result = await apiRequest<{ id: string }>(leadId ? `/api/leads/${leadId}` : "/api/leads", {
         method: leadId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: values,
       });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as ApiError | null;
-        const details = body?.error.details;
+      if (!result.ok) {
+        // Map the server's Zod errors (or a single-field conflict) onto the form fields.
+        const details = result.error?.details;
         const errs: Record<string, string> = {};
         if (Array.isArray(details)) {
           for (const d of details) if (d.path && d.message) errs[d.path] = d.message;
-        } else if (details?.field) {
-          errs[details.field] = body!.error.message;
+        } else if (details?.field && result.error) {
+          errs[details.field] = result.error.message;
         }
         setFieldErrors(errs);
-        if (Object.keys(errs).length === 0) setFormError(body?.error.message ?? "Request failed");
+        if (Object.keys(errs).length === 0) setFormError(result.error?.message ?? REQUEST_FAILED);
         return;
       }
-      const lead = (await res.json()) as { id: string };
       if (onDone) onDone();
-      router.push(`/leads/${lead.id}`);
+      router.push(`/leads/${result.data.id}`);
       router.refresh();
     } catch {
-      setFormError("Network error — please try again");
+      setFormError(NETWORK_ERROR);
     } finally {
       setSaving(false);
     }

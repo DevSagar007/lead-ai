@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LEAD_CATEGORIES, LEAD_STATUSES } from "./types";
+import { LEAD_CATEGORIES, LEAD_STATUSES } from "@/shared/leads/types";
 
 // Empty optional fields from HTML forms arrive as "" — treat them as absent.
 const optionalText = (max: number) =>

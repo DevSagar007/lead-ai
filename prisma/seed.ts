@@ -5,7 +5,7 @@
  */
 import { PrismaClient } from "@prisma/client";
 import { analyzeLeadWithAI } from "../src/server/modules/analysis/ai-client";
-import { categoryRank } from "../src/server/modules/leads/rules";
+import { categoryRank } from "../src/shared/leads/rules";
 
 const prisma = new PrismaClient();
 
