@@ -1,16 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { AiOutputSchema, LeadAnalysisSchema, type LeadAnalysis } from "@/server/ai/schema";
-import { SYSTEM_PROMPT, buildUserMessage, type LeadForAnalysis } from "@/server/ai/prompt";
-
-export type AnalysisResult =
-  | { ok: true; analysis: LeadAnalysis; model: string }
-  | { ok: false; error: string; retryable: boolean };
-
-export type AnalyzerConfig = { apiKey?: string; model: string };
-
-/** The one SDK call we depend on — narrowed so tests can pass a fake. */
-export type ParseFn = Anthropic["beta"]["messages"]["parse"];
+import { AiOutputSchema, LeadAnalysisSchema } from "./validation";
+import { SYSTEM_PROMPT, buildUserMessage } from "./prompt";
+import type { AnalysisResult, AnalyzerConfig, LeadForAnalysis, ParseFn } from "./types";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 // The SDK already retries connection errors, 408/409/429 and 5xx with backoff

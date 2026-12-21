@@ -18,12 +18,10 @@ A working thin slice beats a half-built big system.
    src/
      app/                 # UI pages + api/ route handlers (thin)
      server/
-       db.ts              # Prisma client singleton
-       validation/        # Zod schemas
-       services/          # business logic (leadService, analysisService)
-       ai/                # AI client, prompt, output schema
-       integrations/      # slack client, http helpers
-       errors.ts          # AppError + error → HTTP mapping
+       shared/            # db, env, errors, http helpers, security guards
+       modules/           # one folder per feature: leads, analysis, notifications
+                          #   index.ts (public API), types, validation, service
+       workflows/         # flows that span modules (analyse → notify)
    prisma/schema.prisma
    docs/DECISIONS.md
    ```

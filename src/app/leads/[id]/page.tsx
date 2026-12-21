@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AppError } from "@/server/errors";
-import { getLead } from "@/server/services/leadService";
+import { AppError } from "@/server/shared/errors";
+import { getLead } from "@/server/modules/leads";
 import { Badge } from "@/components/Badge";
 import { LeadActions } from "@/components/LeadActions";
 import { AnalysisPanel } from "@/components/AnalysisPanel";
-import { LeadAnalysisSchema } from "@/server/ai/schema";
+import { LeadAnalysisSchema } from "@/server/modules/analysis";
 import { IntegrationPanel } from "@/components/IntegrationPanel";
-import { slackConfigured } from "@/server/services/notificationService";
+import { slackConfigured } from "@/server/modules/notifications";
 
 type Params = PageProps<"/leads/[id]">["params"];
 

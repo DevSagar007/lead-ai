@@ -1,9 +1,8 @@
 import { NextResponse, after } from "next/server";
-import { toErrorResponse } from "@/server/errors";
-import { readJson } from "@/server/http";
-import { analyzeLeadSafely } from "@/server/services/analysisService";
-import { deleteLead, getLead, updateLead } from "@/server/services/leadService";
-import { LeadUpdateSchema } from "@/server/validation/lead";
+import { toErrorResponse } from "@/server/shared/errors";
+import { readJson } from "@/server/shared/http";
+import { LeadUpdateSchema, deleteLead, getLead, updateLead } from "@/server/modules/leads";
+import { enrichLeadInBackground } from "@/server/workflows/lead-enrichment";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -22,7 +21,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const input = LeadUpdateSchema.parse(await readJson(req));
     const { lead, messageChanged } = await updateLead(id, input);
     // A new message makes the old analysis meaningless: re-run it in the background.
-    if (messageChanged) after(() => analyzeLeadSafely(lead.id));
+    if (messageChanged) after(() => enrichLeadInBackground(lead.id));
     return NextResponse.json(lead);
   } catch (err) {
     return toErrorResponse(err);

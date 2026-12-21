@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { HotLeadMessage, NotifyResult, SlackConfig, SlackDeps } from "./types";
 
 /**
  * Slack Web API client for one call: chat.postMessage.
@@ -28,33 +29,9 @@ const SlackResponseSchema = z.object({
   ts: z.string().optional(),
 });
 
-export type SlackConfig = { token?: string; channel?: string };
-
-export type NotifyResult = {
-  success: boolean;
-  /** Slack's own error code or our label (NOT_CONFIGURED, TIMEOUT, NETWORK_ERROR…). */
-  error?: string;
-  statusCode?: number;
-  attempts: number;
-};
-
-export type SlackDeps = {
-  fetch: typeof fetch;
-  sleep: (ms: number) => Promise<void>;
-};
-
 const defaultDeps: SlackDeps = {
   fetch: (...args) => fetch(...args),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-};
-
-export type HotLeadMessage = {
-  name: string;
-  company: string | null;
-  category: string;
-  summary: string | null;
-  nextAction: string | null;
-  url: string;
 };
 
 /**

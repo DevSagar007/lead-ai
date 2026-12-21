@@ -4,8 +4,8 @@
  *   npm run db:seed
  */
 import { PrismaClient } from "@prisma/client";
-import { analyzeLeadWithAI } from "../src/server/ai/analyzer";
-import { categoryRank } from "../src/server/services/statusRules";
+import { analyzeLeadWithAI } from "../src/server/modules/analysis/ai-client";
+import { categoryRank } from "../src/server/modules/leads/rules";
 
 const prisma = new PrismaClient();
 

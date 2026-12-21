@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { canTransition } from "@/server/services/statusRules";
-import { LEAD_STATUSES, type LeadStatusValue } from "@/server/validation/lead";
+import { canTransition } from "@/server/modules/leads/rules";
+import { LEAD_STATUSES, type LeadStatusValue } from "@/server/modules/leads/types";
 import { LeadForm, type LeadFormValues } from "@/components/LeadForm";
 
 type Props = { lead: LeadFormValues & { id: string; status: LeadStatusValue } };

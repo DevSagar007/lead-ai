@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransition, categoryRank } from "@/server/services/statusRules";
+import { canTransition, categoryRank } from "@/server/modules/leads/rules";
 
 describe("canTransition", () => {
   it("allows staying on the same status", () => {

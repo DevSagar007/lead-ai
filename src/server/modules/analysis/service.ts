@@ -1,20 +1,16 @@
 import "server-only";
-import { prisma } from "@/server/db";
-import { env } from "@/server/env";
-import { AppError } from "@/server/errors";
-import { analyzeLeadWithAI, type ParseFn } from "@/server/ai/analyzer";
-import { categoryRank } from "@/server/services/statusRules";
-import { notifyHotLeadSafely } from "@/server/services/notificationService";
-
-export type AnalyzeOutcome =
-  | { status: "COMPLETED"; category: string }
-  | { status: "FAILED"; error: string }
-  | { status: "STALE" };
+import { prisma } from "@/server/shared/db";
+import { env } from "@/server/shared/env";
+import { AppError } from "@/server/shared/errors";
+import { categoryRank } from "@/server/modules/leads";
+import { analyzeLeadWithAI } from "./ai-client";
+import type { AnalyzeOutcome, ParseFn } from "./types";
 
 /**
  * Runs AI analysis for one lead and stores the result on the lead row.
  * Failures are recorded (analysisStatus = FAILED + reason), never thrown,
  * so a broken AI provider can never lose or block a lead.
+ * Notifying sales about HOT leads is not done here: see workflows/lead-enrichment.ts.
  */
 export async function analyzeLead(id: string, parse?: ParseFn | null): Promise<AnalyzeOutcome> {
   const lead = await prisma.lead.findUnique({ where: { id } });
@@ -55,17 +51,5 @@ export async function analyzeLead(id: string, parse?: ParseFn | null): Promise<A
     },
   });
   if (!count) return { status: "STALE" };
-
-  // Hot leads go straight to the sales channel. Failures are logged, never thrown.
-  if (analysis.category === "HOT") await notifyHotLeadSafely(id);
   return { status: "COMPLETED", category: analysis.category };
-}
-
-/** Fire-and-forget wrapper for background use: logs instead of throwing. */
-export async function analyzeLeadSafely(id: string): Promise<void> {
-  try {
-    await analyzeLead(id);
-  } catch (err) {
-    console.error(`[ai] background analysis failed for lead ${id}`, err);
-  }
 }

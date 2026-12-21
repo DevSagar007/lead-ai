@@ -91,15 +91,15 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
 | Threat | Defence | Where |
 |---|---|---|
 | Anyone reading customer PII | Optional HTTP Basic login for the whole app (`DASHBOARD_USER`/`DASHBOARD_PASSWORD`), constant-time compare | `src/proxy.ts` |
-| CSRF (a malicious site posting with the user's browser) | Same-origin check on POST/PATCH/DELETE + JSON-only bodies (HTML forms can't send `application/json`) | `proxy.ts`, `http.ts` |
+| CSRF (a malicious site posting with the user's browser) | Same-origin check on POST/PATCH/DELETE + JSON-only bodies (HTML forms can't send `application/json`) | `proxy.ts`, `shared/http.ts` |
 | Flooding / running up AI and Slack costs | Per-IP rate limits: 20 creates/min, 10 analyse-or-notify/min, `429` + `Retry-After` | `proxy.ts` |
-| Huge payloads | 16 KB body cap (header and real size) → `413`; field length limits in Zod | `http.ts`, `validation/lead.ts` |
+| Huge payloads | 16 KB body cap (header and real size) → `413`; field length limits in Zod | `shared/http.ts`, `leads/validation.ts` |
 | Mass assignment | `.strict()` schemas: clients can't set status/category/AI fields on create | `validation/lead.ts` |
 | XSS | React escapes output; no `dangerouslySetInnerHTML`; `nosniff` | UI, `next.config.ts` |
 | Clickjacking | `X-Frame-Options: DENY` | `next.config.ts` |
 | SQL injection | Prisma parameterised queries only; no raw SQL | services |
-| Secret leakage | Keys only in server env (no `NEXT_PUBLIC_`), never logged, `.env` git-ignored, env validated at startup | `env.ts` |
-| Error leakage | Unknown errors → generic 500, details only in server logs (lead ids, not PII) | `errors.ts` |
+| Secret leakage | Keys only in server env (no `NEXT_PUBLIC_`), never logged, `.env` git-ignored, env validated at startup | `shared/env.ts` |
+| Error leakage | Unknown errors → generic 500, details only in server logs (lead ids, not PII) | `shared/errors.ts` |
 
 - **Why Basic auth instead of NextAuth:** one reviewer-friendly switch, no user table or OAuth app
   to set up. A real product would use proper accounts, sessions and roles.
@@ -110,3 +110,22 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
 - `npm audit` reports high-severity advisories in `deepmerge-ts`/`effect`, pulled in by Prisma's
   CLI config loader (`@prisma/config`), which runs at migrate/build time, not while serving requests.
   The fix is Prisma 7, a breaking upgrade, so it's left as a known limitation.
+
+## 17. Modular monolith (feature modules)
+- **Decision:** split `src/server` into `shared/`, `modules/{leads,analysis,notifications}/` and `workflows/`.
+  Each module has `index.ts` (public API), `types.ts`, `validation.ts` and `service.ts`.
+- **Why:** the old layout grouped by technical layer (`services/`, `ai/`, `integrations/`), so one feature
+  was spread over four folders. By feature, each folder can be read, tested and changed on its own, and
+  could be pulled out into a service later.
+- **Cross-module flow:** "analyse, then notify Slack if HOT" used to live inside the analysis service, which
+  made analysis depend on notifications. It now lives in `workflows/lead-enrichment.ts`, so the module graph
+  is `analysis → leads` and nothing else.
+- **Routes stay in `src/app/api`:** Next.js maps URLs from that folder, so moving them would change the URLs.
+  They only parse, validate and call a module or workflow.
+- **Shared database, separate ownership:** all modules use one Prisma client, but each writes only its own
+  columns/tables (see the module table in the README). Splitting the `Lead` table was not worth a migration.
+- **Enforced by a test, not a lint plugin:** `test/architecture.test.ts` reads imports and fails on a wrong
+  dependency direction, a deep import into another module, DB code in a client component, or DB access in a
+  route handler. No new dependency was needed.
+- **Unchanged:** endpoints, request/response shapes, status codes, database schema and migrations.
+  `test/api.test.ts` was written against the old code first and passes unchanged after the move.

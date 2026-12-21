@@ -41,7 +41,7 @@ npm run dev                   # http://localhost:3000
 Run the checks:
 
 ```bash
-npm test          # 70 tests (uses a separate prisma/test.db, never your dev data)
+npm test          # 101 tests (uses a separate prisma/test.db, never your dev data)
 npm run lint
 npm run build
 ```
@@ -74,32 +74,57 @@ Secrets are read only on the server, never prefixed `NEXT_PUBLIC_`, never logged
 
 ## Architecture
 
+The backend is a **modular monolith**: one deployable app, split into feature modules with
+explicit public APIs and one-way dependencies.
+
 ```mermaid
 flowchart LR
-  UI[Next.js pages] -->|fetch JSON| API[Route handlers<br/>src/app/api]
+  UI[Pages + client components] -->|fetch JSON| API[Route handlers<br/>src/app/api]
   P[proxy.ts<br/>login · CSRF · rate limit] --> API
-  API --> V[Zod validation]
-  V --> S[Services<br/>lead · analysis · notification]
-  S --> DB[(SQLite via Prisma)]
-  S -->|after response| AI[Claude API]
-  S -->|HOT leads| SL[Slack Web API]
+  API --> L[leads]
+  API --> W[workflows<br/>lead-enrichment]
+  API --> N[notifications]
+  W --> A[analysis]
+  W --> N
+  A --> L
+  L & A & N --> SH[shared<br/>db · env · errors · http · security]
+  A -->|Claude API| AI[(Anthropic)]
+  N -->|Web API| SL[(Slack)]
+  SH --> DB[(SQLite via Prisma)]
 ```
 
 ```
 src/
-  proxy.ts                  login, same-origin check, rate limits (runs before every request)
-  app/                      pages + thin API route handlers (parse → service → response)
-  components/               client UI: forms, analysis panel, Slack panel
+  proxy.ts                          login, same-origin check, rate limits (runs before every request)
+  app/                              pages + thin route handlers (parse → validate → module call → response)
+  components/                       client UI: forms, analysis panel, Slack panel
   server/
-    validation/lead.ts      Zod schemas for every request
-    services/               business logic: leads, status rules, AI analysis, notifications
-    ai/                     prompt, output schema, Claude client + error mapping
-    integrations/slack.ts   Slack client: auth, retries, timeouts, escaping
-    security/guards.ts      Basic auth, origin check, rate limiter (pure functions)
-    errors.ts, http.ts      one error format; safe JSON body reading
-prisma/                     schema, migrations, seed
-test/                       unit + DB-backed integration tests
+    shared/                         cross-cutting code, no feature knowledge
+      db.ts  env.ts  errors.ts  http.ts  security/guards.ts
+    modules/
+      leads/                        lead CRUD + status pipeline
+        index.ts  types.ts  validation.ts  rules.ts  service.ts
+      analysis/                     Claude analysis → category, summary, next action
+        index.ts  types.ts  validation.ts  prompt.ts  ai-client.ts  service.ts
+      notifications/                Slack notification for HOT leads + IntegrationLog
+        index.ts  types.ts  service.ts  slack-client.ts
+    workflows/
+      lead-enrichment.ts            analyse a lead, then notify if HOT (the only cross-module flow)
+prisma/                             schema, migrations, seed
+test/                               unit, DB-backed integration, HTTP contract and architecture tests
 ```
+
+| Module | Owns | Public API (`index.ts`) | Depends on |
+|---|---|---|---|
+| `leads` | Lead contact fields, `status` pipeline | `createLead`, `listLeads`, `getLead`, `updateLead`, `deleteLead`, schemas, `canTransition`, `categoryRank` | shared |
+| `analysis` | AI columns on `Lead` (`category`, `ai*`, `analysis*`), Claude client | `analyzeLead`, `LeadAnalysisSchema` | leads, shared |
+| `notifications` | `IntegrationLog` table, Slack client | `notifyHotLead`, `notifyHotLeadSafely`, `slackConfigured` | shared |
+
+**Boundary rules** (enforced by `test/architecture.test.ts`):
+- Dependencies point one way: `app/proxy → workflows → modules → shared`. The module graph is acyclic.
+- Other code uses a module only through its `index.ts` or `types.ts`; inside a module, files use relative imports.
+- Client components import only pure files (`types.ts`, `rules.ts`): no database code reaches the browser.
+- Route handlers never touch the database directly.
 
 **Request flow for a new lead:** `POST /api/leads` → proxy checks → Zod validation → lead saved →
 **201 returned immediately** → Claude analysis runs in the background (`after()`) → result stored
@@ -124,7 +149,7 @@ Unique email per lead (duplicates return `409`). Indexes on status, category and
 
 ## AI implementation
 
-`src/server/ai/` · `src/server/services/analysisService.ts`
+`src/server/modules/analysis/` · `src/server/workflows/lead-enrichment.ts`
 
 1. **Input:** name, email *domain*, company and message, wrapped in `<lead>` tags. Phone and the email local part are never sent (data minimisation).
 2. **Call:** `client.beta.messages.parse()` with a Zod **structured output** format, `effort: "low"` (it's a classification task), 30 s timeout, SDK retries (2) for 429/5xx/network errors, and server-side refusal fallbacks.
@@ -148,7 +173,7 @@ Unique email per lead (duplicates return `409`). Indexes on status, category and
 
 ## Third-party integration (Slack)
 
-`src/server/integrations/slack.ts` · `src/server/services/notificationService.ts`
+`src/server/modules/notifications/`
 
 - **When:** after a lead is analysed as **HOT** (and on manual *Send now / Retry*).
 - **Auth:** bot token as `Authorization: Bearer`, server-side only.
@@ -214,12 +239,14 @@ prompt-injection handling · Slack vs other integrations · security layers.
 
 ## Testing
 
-70 tests (`npm test`):
+101 tests (`npm test`):
 - **Validation & business rules:** schemas, status transitions, ranking
 - **AI:** success, malformed/oversized output, refusal, truncation, auth/rate-limit/timeout errors, prompt delimiting (Claude SDK mocked)
 - **Slack:** Bearer auth, `ok:false`, Retry-After, backoff, timeouts, no-retry cases, escaping (fetch mocked)
 - **Integration (real SQLite test DB):** analysis is stored or failure recorded, stale results dropped, Slack idempotency and retry logging
 - **Security:** Basic auth, origin check, rate limiter, body size and content-type
+- **HTTP contract:** every endpoint called through its real route handler: status codes, response shapes, error bodies
+- **Architecture:** module boundaries and dependency direction (fails if a new import breaks them)
 
 ---
 

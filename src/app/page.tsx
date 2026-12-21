@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { listLeads } from "@/server/services/leadService";
 import {
+  listLeads,
   LEAD_CATEGORIES,
   LEAD_STATUSES,
   LeadListQuerySchema,
-} from "@/server/validation/lead";
+} from "@/server/modules/leads";
 import { Badge } from "@/components/Badge";
 
 // The shell renders instantly; the DB-backed list streams in (required by cacheComponents).

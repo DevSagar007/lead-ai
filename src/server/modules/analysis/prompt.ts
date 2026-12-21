@@ -1,10 +1,4 @@
-/** Only the fields the model needs. Phone is deliberately not sent (data minimisation). */
-export type LeadForAnalysis = {
-  name: string;
-  email: string;
-  company: string | null;
-  message: string;
-};
+import type { LeadForAnalysis } from "./types";
 
 export const SYSTEM_PROMPT = `You are a sales lead qualification assistant for a B2B company.
 You classify one inbound lead at a time and suggest what the sales team should do next.

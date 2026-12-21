@@ -1,4 +1,4 @@
-import type { LeadCategoryValue, LeadStatusValue } from "@/server/validation/lead";
+import type { LeadCategoryValue, LeadStatusValue } from "./types";
 
 /** Pipeline order. A lead moves forward (skipping is fine), never backward. */
 const ORDER: Record<LeadStatusValue, number> = {

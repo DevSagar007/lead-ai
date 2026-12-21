@@ -1,4 +1,4 @@
-import { AppError } from "@/server/errors";
+import { AppError } from "@/server/shared/errors";
 
 /** A lead is a few KB at most; anything bigger is a mistake or an attack. */
 export const MAX_BODY_BYTES = 16 * 1024;

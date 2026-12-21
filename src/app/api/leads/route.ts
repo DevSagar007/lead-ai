@@ -1,9 +1,8 @@
 import { NextResponse, after } from "next/server";
-import { toErrorResponse } from "@/server/errors";
-import { readJson } from "@/server/http";
-import { analyzeLeadSafely } from "@/server/services/analysisService";
-import { createLead, listLeads } from "@/server/services/leadService";
-import { LeadCreateSchema, LeadListQuerySchema } from "@/server/validation/lead";
+import { toErrorResponse } from "@/server/shared/errors";
+import { readJson } from "@/server/shared/http";
+import { LeadCreateSchema, LeadListQuerySchema, createLead, listLeads } from "@/server/modules/leads";
+import { enrichLeadInBackground } from "@/server/workflows/lead-enrichment";
 
 // GET /api/leads?status=&category=&q=&page=&pageSize=
 export async function GET(req: Request) {
@@ -23,7 +22,7 @@ export async function POST(req: Request) {
     const lead = await createLead(input);
     // The lead is saved first; AI analysis runs after the response is sent,
     // so a slow or failing AI provider never delays or loses a lead.
-    after(() => analyzeLeadSafely(lead.id));
+    after(() => enrichLeadInBackground(lead.id));
     return NextResponse.json(lead, { status: 201 });
   } catch (err) {
     return toErrorResponse(err);

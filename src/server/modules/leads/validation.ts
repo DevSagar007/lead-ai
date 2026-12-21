@@ -1,10 +1,5 @@
 import { z } from "zod";
-
-export const LEAD_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "CLOSED"] as const;
-export const LEAD_CATEGORIES = ["HOT", "WARM", "COLD"] as const;
-
-export type LeadStatusValue = (typeof LEAD_STATUSES)[number];
-export type LeadCategoryValue = (typeof LEAD_CATEGORIES)[number];
+import { LEAD_CATEGORIES, LEAD_STATUSES } from "./types";
 
 // Empty optional fields from HTML forms arrive as "" — treat them as absent.
 const optionalText = (max: number) =>

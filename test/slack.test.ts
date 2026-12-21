@@ -3,8 +3,8 @@ import {
   buildHotLeadPayload,
   escapeSlack,
   postSlackMessage,
-  type SlackDeps,
-} from "@/server/integrations/slack";
+} from "@/server/modules/notifications/slack-client";
+import type { SlackDeps } from "@/server/modules/notifications/types";
 
 const config = { token: "xoxb-test", channel: "C123" };
 const payload = { channel: "C123", text: "hi" };

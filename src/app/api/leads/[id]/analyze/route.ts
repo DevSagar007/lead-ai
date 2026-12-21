@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { toErrorResponse } from "@/server/errors";
-import { analyzeLead } from "@/server/services/analysisService";
-import { getLead } from "@/server/services/leadService";
+import { toErrorResponse } from "@/server/shared/errors";
+import { getLead } from "@/server/modules/leads";
+import { enrichLead } from "@/server/workflows/lead-enrichment";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -11,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(_req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
-    const outcome = await analyzeLead(id);
+    const outcome = await enrichLead(id);
     const lead = await getLead(id);
     return NextResponse.json({ outcome, lead });
   } catch (err) {

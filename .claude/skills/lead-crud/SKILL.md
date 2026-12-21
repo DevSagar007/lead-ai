@@ -57,7 +57,7 @@ Explain in DECISIONS.md: why AI fields live on Lead (1:1, simple) vs separate ta
 | DELETE | /api/leads/:id | 204 |
 | POST | /api/leads/:id/analyze | manual re-run of AI |
 
-Route handlers stay thin: parse → call service → map result. Logic lives in `server/services/leadService.ts`.
+Route handlers stay thin: parse → call service → map result. Logic lives in `server/modules/leads/service.ts`.
 
 ## Validation (Zod)
 - name 1–100, trimmed; email valid + lowercased; phone optional, E.164-ish regex; company ≤100; message 1–2000

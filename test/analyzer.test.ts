@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { analyzeLeadWithAI, type ParseFn } from "@/server/ai/analyzer";
-import { buildUserMessage } from "@/server/ai/prompt";
+import { analyzeLeadWithAI } from "@/server/modules/analysis/ai-client";
+import type { ParseFn } from "@/server/modules/analysis/types";
+import { buildUserMessage } from "@/server/modules/analysis/prompt";
 
 const lead = {
   name: "Farhana Ahmed",

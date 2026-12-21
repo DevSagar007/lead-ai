@@ -11,7 +11,7 @@ Go through each item, fix or note it in README "Known limitations".
 - [ ] `.env` in `.gitignore`; `.env.example` has placeholders only
 - [ ] `git log -p --all | grep -iE "sk-ant|xoxb|api_key"` returns nothing
 - [ ] Keys read only server-side (no `NEXT_PUBLIC_` prefix on secrets)
-- [ ] Env validated at startup with Zod (`src/server/env.ts`) — clear error if required var missing
+- [ ] Env validated at startup with Zod (`src/server/shared/env.ts`) — clear error if required var missing
 
 ## Input & output
 - [ ] All API bodies parsed with Zod `.strict()`

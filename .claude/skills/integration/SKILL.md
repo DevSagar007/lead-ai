@@ -16,7 +16,7 @@ Alternatives you can mention: HubSpot CRM sync, email via Resend, email verifica
 2. Install to workspace → copy `xoxb-…` into `.env` as `SLACK_BOT_TOKEN`
 3. Invite bot to channel, copy channel id → `SLACK_CHANNEL_ID`
 
-## Client design (`src/server/integrations/slack.ts`)
+## Client design (`src/server/modules/notifications/slack-client.ts`)
 ```ts
 interface NotifyResult { success: boolean; statusCode?: number; error?: string; attempts: number }
 async function notifyHotLead(lead): Promise<NotifyResult>

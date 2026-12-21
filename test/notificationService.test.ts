@@ -6,9 +6,9 @@ vi.hoisted(() => {
   process.env.SLACK_CHANNEL_ID = "C123";
 });
 
-import { prisma } from "@/server/db";
-import { notifyHotLead } from "@/server/services/notificationService";
-import type { SlackDeps } from "@/server/integrations/slack";
+import { prisma } from "@/server/shared/db";
+import { notifyHotLead } from "@/server/modules/notifications";
+import type { SlackDeps } from "@/server/modules/notifications";
 
 function slack(...responses: Response[]) {
   const fetch = vi.fn(async () => responses.shift() ?? new Response("{}", { status: 500 }));

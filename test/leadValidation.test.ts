@@ -3,7 +3,7 @@ import {
   LeadCreateSchema,
   LeadListQuerySchema,
   LeadUpdateSchema,
-} from "@/server/validation/lead";
+} from "@/server/modules/leads";
 
 const valid = {
   name: "  Jane Doe ",

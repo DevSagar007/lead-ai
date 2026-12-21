@@ -1,20 +1,11 @@
 import "server-only";
-import { prisma } from "@/server/db";
-import { env } from "@/server/env";
-import { AppError } from "@/server/errors";
-import {
-  buildHotLeadPayload,
-  postSlackMessage,
-  type NotifyResult,
-  type SlackDeps,
-} from "@/server/integrations/slack";
+import { prisma } from "@/server/shared/db";
+import { env } from "@/server/shared/env";
+import { AppError } from "@/server/shared/errors";
+import { buildHotLeadPayload, postSlackMessage } from "./slack-client";
+import type { NotifyOutcome, NotifyResult, SlackDeps } from "./types";
 
 const PROVIDER = "slack";
-
-export type NotifyOutcome =
-  | { status: "SENT"; attempts: number }
-  | { status: "FAILED"; error: string; attempts: number }
-  | { status: "SKIPPED"; reason: "NOT_HOT" | "ALREADY_SENT" | "NOT_CONFIGURED" };
 
 export function slackConfigured(): boolean {
   return Boolean(env.SLACK_BOT_TOKEN && env.SLACK_CHANNEL_ID);

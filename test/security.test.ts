@@ -5,8 +5,8 @@ import {
   clientIp,
   isAllowedOrigin,
   safeEqual,
-} from "@/server/security/guards";
-import { MAX_BODY_BYTES, readJson } from "@/server/http";
+} from "@/server/shared/security/guards";
+import { MAX_BODY_BYTES, readJson } from "@/server/shared/http";
 
 const basic = (s: string) => `Basic ${btoa(s)}`;
 

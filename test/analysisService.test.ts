@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prisma } from "@/server/db";
-import { analyzeLead } from "@/server/services/analysisService";
-import type { ParseFn } from "@/server/ai/analyzer";
+import { prisma } from "@/server/shared/db";
+import { analyzeLead, type ParseFn } from "@/server/modules/analysis";
 
 const analysis = {
   category: "HOT",

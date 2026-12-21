@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { toErrorResponse } from "@/server/errors";
-import { notifyHotLead } from "@/server/services/notificationService";
+import { toErrorResponse } from "@/server/shared/errors";
+import { notifyHotLead } from "@/server/modules/notifications";
 
 type Ctx = { params: Promise<{ id: string }> };
 

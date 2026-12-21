@@ -4,7 +4,7 @@ import {
   checkBasicAuth,
   clientIp,
   isAllowedOrigin,
-} from "@/server/security/guards";
+} from "@/server/shared/security/guards";
 
 /**
  * Runs before every matched request:

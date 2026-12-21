@@ -1,13 +1,13 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/server/db";
-import { AppError } from "@/server/errors";
-import { canTransition } from "@/server/services/statusRules";
+import { prisma } from "@/server/shared/db";
+import { AppError } from "@/server/shared/errors";
+import { canTransition } from "./rules";
 import type {
   LeadCreateInput,
   LeadListQuery,
   LeadUpdateInput,
-} from "@/server/validation/lead";
+} from "./validation";
 
 function isUniqueViolation(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
