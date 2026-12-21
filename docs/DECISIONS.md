@@ -86,3 +86,27 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
   into mentions and links — otherwise a lead could ping everyone or plant a fake link.
 - The message carries name, company, category, AI summary, next action and a link back to the app.
   Email and phone stay in the app (data minimisation).
+
+## 15. Security layers (Phase 4)
+| Threat | Defence | Where |
+|---|---|---|
+| Anyone reading customer PII | Optional HTTP Basic login for the whole app (`DASHBOARD_USER`/`DASHBOARD_PASSWORD`), constant-time compare | `src/proxy.ts` |
+| CSRF (a malicious site posting with the user's browser) | Same-origin check on POST/PATCH/DELETE + JSON-only bodies (HTML forms can't send `application/json`) | `proxy.ts`, `http.ts` |
+| Flooding / running up AI and Slack costs | Per-IP rate limits: 20 creates/min, 10 analyse-or-notify/min, `429` + `Retry-After` | `proxy.ts` |
+| Huge payloads | 16 KB body cap (header and real size) → `413`; field length limits in Zod | `http.ts`, `validation/lead.ts` |
+| Mass assignment | `.strict()` schemas: clients can't set status/category/AI fields on create | `validation/lead.ts` |
+| XSS | React escapes output; no `dangerouslySetInnerHTML`; `nosniff` | UI, `next.config.ts` |
+| Clickjacking | `X-Frame-Options: DENY` | `next.config.ts` |
+| SQL injection | Prisma parameterised queries only; no raw SQL | services |
+| Secret leakage | Keys only in server env (no `NEXT_PUBLIC_`), never logged, `.env` git-ignored, env validated at startup | `env.ts` |
+| Error leakage | Unknown errors → generic 500, details only in server logs (lead ids, not PII) | `errors.ts` |
+
+- **Why Basic auth instead of NextAuth:** one reviewer-friendly switch, no user table or OAuth app
+  to set up. A real product would use proper accounts, sessions and roles.
+- **Rate limiter is in-memory:** correct for one instance; several instances need a shared store
+  (Redis). `X-Forwarded-For` is only trustworthy behind a proxy that sets it.
+
+## 16. Prisma CLI moved to devDependencies
+- `npm audit` reports high-severity advisories in `deepmerge-ts`/`effect`, pulled in by Prisma's
+  CLI config loader (`@prisma/config`), which runs at migrate/build time, not while serving requests.
+  The fix is Prisma 7, a breaking upgrade, so it's left as a known limitation.
