@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Inter } from "next/font/google";
 import { Plus } from "lucide-react";
 import { AppSidebar } from "@/client/components/app-sidebar";
+import { PageBreadcrumb } from "@/client/components/page-breadcrumb";
 import { Button } from "@/client/components/ui/button";
 import { Separator } from "@/client/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/client/components/ui/sidebar";
@@ -27,8 +28,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SidebarInset>
               <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
                 <SidebarTrigger className="-ml-1" />
-                <Separator orientation="vertical" className="mr-2 h-4" />
-                <span className="text-sm font-medium">Lead AI</span>
+                <Separator orientation="vertical" className="mr-2 h-full" />
+                <PageBreadcrumb />
                 <Button size="sm" className="ml-auto" render={<Link href="/leads/new" />} nativeButton={false}>
                   <Plus /> New lead
                 </Button>
