@@ -7,6 +7,8 @@ export default defineConfig({
     // Integration tests use their own SQLite file, never the dev database.
     env: { DATABASE_URL: "file:./test.db", ANTHROPIC_API_KEY: "" },
     globalSetup: "./test/global-setup.ts",
+    // DB-backed test files share one SQLite file: run files one at a time.
+    fileParallelism: false,
   },
   resolve: {
     alias: {

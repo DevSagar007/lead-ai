@@ -57,3 +57,32 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
   cannot fully eliminate injection risk — which is why output is schema-validated and the AI only
   ever writes a category/summary, never takes actions.
 - Only name, email domain, company and message are sent. Phone and the email local part are not.
+
+## 11. Third-party integration: Slack Web API (`chat.postMessage`)
+- **Alternatives:** Slack incoming webhook; HubSpot CRM sync; email via Resend
+- **Why:** a real business action (sales hears about HOT leads instantly), real Bearer-token auth,
+  and real failure modes: invalid/revoked tokens, a bot not in the channel, 429 rate limits, and
+  Slack's habit of returning HTTP 200 with `{ ok: false, error }`. A webhook would hide most of that.
+- **Tradeoff:** needs a Slack app + bot token; the app degrades gracefully without one.
+
+## 12. Retry policy (hand-written here, unlike the AI SDK)
+| Case | Action |
+|---|---|
+| 429 | wait `Retry-After` (capped at 30s), retry |
+| 5xx, network error, 5s timeout | backoff 500ms → 1s, max 3 attempts |
+| `ok:false` + transient code (`internal_error`, `ratelimited`…) | backoff, retry |
+| `ok:false` + config code (`invalid_auth`, `channel_not_found`…) | stop: retrying can't fix it |
+| unparseable 2xx body | stop: a repost could duplicate the message |
+
+## 13. Idempotency and audit log
+- Every real attempt writes an `IntegrationLog` row (success, Slack error code, HTTP status,
+  attempts), shown on the lead page with a Retry button.
+- A lead is posted at most once: before sending we check for a successful log row, so re-analysis
+  or a double click never pings the channel twice. (Two concurrent first sends could still race;
+  a unique "sent" marker or a queue would close that gap in production.)
+
+## 14. Data handling in Slack
+- Customer text is escaped (`&`, `<`, `>`) because Slack mrkdwn turns `<!channel>` or `<url|text>`
+  into mentions and links — otherwise a lead could ping everyone or plant a fake link.
+- The message carries name, company, category, AI summary, next action and a link back to the app.
+  Email and phone stay in the app (data minimisation).

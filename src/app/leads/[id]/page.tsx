@@ -7,6 +7,8 @@ import { Badge } from "@/components/Badge";
 import { LeadActions } from "@/components/LeadActions";
 import { AnalysisPanel } from "@/components/AnalysisPanel";
 import { LeadAnalysisSchema } from "@/server/ai/schema";
+import { IntegrationPanel } from "@/components/IntegrationPanel";
+import { slackConfigured } from "@/server/services/notificationService";
 
 type Params = PageProps<"/leads/[id]">["params"];
 
@@ -74,6 +76,20 @@ async function LeadDetail({ params }: { params: Params }) {
         reasoning={raw?.reasoning ?? null}
         confidence={raw?.confidence ?? null}
         analyzedAt={lead.analyzedAt?.toISOString() ?? null}
+      />
+
+      <IntegrationPanel
+        leadId={lead.id}
+        isHot={lead.category === "HOT"}
+        configured={slackConfigured()}
+        logs={lead.integrationLogs.map((l) => ({
+          id: l.id,
+          success: l.success,
+          statusCode: l.statusCode,
+          error: l.error,
+          attempts: l.attempts,
+          createdAt: l.createdAt.toISOString(),
+        }))}
       />
 
       <LeadActions

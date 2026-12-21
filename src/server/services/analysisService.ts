@@ -4,6 +4,7 @@ import { env } from "@/server/env";
 import { AppError } from "@/server/errors";
 import { analyzeLeadWithAI, type ParseFn } from "@/server/ai/analyzer";
 import { categoryRank } from "@/server/services/statusRules";
+import { notifyHotLeadSafely } from "@/server/services/notificationService";
 
 export type AnalyzeOutcome =
   | { status: "COMPLETED"; category: string }
@@ -55,7 +56,8 @@ export async function analyzeLead(id: string, parse?: ParseFn | null): Promise<A
   });
   if (!count) return { status: "STALE" };
 
-  // Phase 3: notify the sales channel when analysis.category === "HOT".
+  // Hot leads go straight to the sales channel. Failures are logged, never thrown.
+  if (analysis.category === "HOT") await notifyHotLeadSafely(id);
   return { status: "COMPLETED", category: analysis.category };
 }
 

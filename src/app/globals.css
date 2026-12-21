@@ -102,3 +102,4 @@ textarea { min-height: 120px; resize: vertical; }
 .grid2 { display: grid; grid-template-columns: 140px 1fr; gap: 8px 16px; }
 .pager { display: flex; gap: 12px; align-items: center; margin-top: 16px; }
 .pre { white-space: pre-wrap; }
+.badge-ok { background: #e6f6ea; color: #1f7a3a; }
