@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { toErrorResponse } from "@/server/errors";
 import { readJson } from "@/server/http";
+import { analyzeLeadSafely } from "@/server/services/analysisService";
 import { createLead, listLeads } from "@/server/services/leadService";
 import { LeadCreateSchema, LeadListQuerySchema } from "@/server/validation/lead";
 
@@ -20,7 +21,9 @@ export async function POST(req: Request) {
   try {
     const input = LeadCreateSchema.parse(await readJson(req));
     const lead = await createLead(input);
-    // Phase 2: AI analysis is triggered here (best-effort, never blocks the save).
+    // The lead is saved first; AI analysis runs after the response is sent,
+    // so a slow or failing AI provider never delays or loses a lead.
+    after(() => analyzeLeadSafely(lead.id));
     return NextResponse.json(lead, { status: 201 });
   } catch (err) {
     return toErrorResponse(err);

@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { toErrorResponse } from "@/server/errors";
 import { readJson } from "@/server/http";
+import { analyzeLeadSafely } from "@/server/services/analysisService";
 import { deleteLead, getLead, updateLead } from "@/server/services/leadService";
 import { LeadUpdateSchema } from "@/server/validation/lead";
 
@@ -19,8 +20,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const { id } = await params;
     const input = LeadUpdateSchema.parse(await readJson(req));
-    const { lead } = await updateLead(id, input);
-    // Phase 2: re-run AI analysis when the message changed.
+    const { lead, messageChanged } = await updateLead(id, input);
+    // A new message makes the old analysis meaningless: re-run it in the background.
+    if (messageChanged) after(() => analyzeLeadSafely(lead.id));
     return NextResponse.json(lead);
   } catch (err) {
     return toErrorResponse(err);

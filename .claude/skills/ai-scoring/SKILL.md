@@ -28,7 +28,7 @@ export const LeadAnalysisSchema = z.object({
 ```
 
 ## Implementation rules
-- Use `@anthropic-ai/sdk`; model from `ANTHROPIC_MODEL` env (default `claude-sonnet-5-5`). Check current docs for structured output / tool-use syntax before coding — don't write it from memory.
+- Use `@anthropic-ai/sdk`; model from `ANTHROPIC_MODEL` env (default `claude-opus-5-5`). Check current docs for structured output / tool-use syntax before coding — don't write it from memory.
 - Force structured output (JSON schema or a single forced tool). Still `safeParse` the result — never trust shape.
 - `temperature` low (0–0.3) for consistent classification.
 - Timeout (~20s) and 1–2 retries on 429/5xx/timeout with backoff. No retry on 400/401.

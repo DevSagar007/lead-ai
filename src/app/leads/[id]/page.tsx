@@ -5,8 +5,21 @@ import { AppError } from "@/server/errors";
 import { getLead } from "@/server/services/leadService";
 import { Badge } from "@/components/Badge";
 import { LeadActions } from "@/components/LeadActions";
+import { AnalysisPanel } from "@/components/AnalysisPanel";
+import { LeadAnalysisSchema } from "@/server/ai/schema";
 
 type Params = PageProps<"/leads/[id]">["params"];
+
+/** aiRaw is our own validated JSON, but parse defensively anyway. */
+function parseRaw(aiRaw: string | null) {
+  if (!aiRaw) return null;
+  try {
+    const parsed = LeadAnalysisSchema.safeParse(JSON.parse(aiRaw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function LeadDetailPage({ params }: PageProps<"/leads/[id]">) {
   return (
@@ -25,6 +38,7 @@ async function LeadDetail({ params }: { params: Params }) {
     if (err instanceof AppError && err.code === "NOT_FOUND") notFound();
     throw err;
   }
+  const raw = parseRaw(lead.aiRaw);
 
   return (
     <>
@@ -50,20 +64,17 @@ async function LeadDetail({ params }: { params: Params }) {
         <p className="pre">{lead.message}</p>
       </div>
 
-      <div className="card">
-        <h2>AI analysis</h2>
-        {lead.analysisStatus === "COMPLETED" ? (
-          <div className="grid2">
-            <span className="muted">Category</span><span>{lead.category && <Badge value={lead.category} />}</span>
-            <span className="muted">Summary</span><span>{lead.aiSummary}</span>
-            <span className="muted">Next action</span><span>{lead.aiNextAction}</span>
-          </div>
-        ) : lead.analysisStatus === "FAILED" ? (
-          <p className="alert">Analysis unavailable: {lead.analysisError ?? "unknown error"}</p>
-        ) : (
-          <p className="muted">Analysis pending.</p>
-        )}
-      </div>
+      <AnalysisPanel
+        leadId={lead.id}
+        status={lead.analysisStatus}
+        error={lead.analysisError}
+        category={lead.category}
+        summary={lead.aiSummary}
+        nextAction={lead.aiNextAction}
+        reasoning={raw?.reasoning ?? null}
+        confidence={raw?.confidence ?? null}
+        analyzedAt={lead.analyzedAt?.toISOString() ?? null}
+      />
 
       <LeadActions
         lead={{

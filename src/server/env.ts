@@ -5,7 +5,7 @@ import { z } from "zod";
 const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1),
   ANTHROPIC_API_KEY: z.string().optional().transform((v) => v || undefined),
-  ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
+  ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
   SLACK_BOT_TOKEN: z.string().optional().transform((v) => v || undefined),
   SLACK_CHANNEL_ID: z.string().optional().transform((v) => v || undefined),
   APP_BASE_URL: z.string().url().default("http://localhost:3000"),

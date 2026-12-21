@@ -2,7 +2,12 @@ import { defineConfig } from "vitest/config";
 import path from "node:path";
 
 export default defineConfig({
-  test: { environment: "node" },
+  test: {
+    environment: "node",
+    // Integration tests use their own SQLite file, never the dev database.
+    env: { DATABASE_URL: "file:./test.db", ANTHROPIC_API_KEY: "" },
+    globalSetup: "./test/global-setup.ts",
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
