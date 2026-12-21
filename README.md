@@ -1,36 +1,249 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Lead AI — AI-Powered Lead Management
 
-## Getting Started
+A small lead management system: capture leads, move them through a sales pipeline, let **Claude**
+classify each lead as **Hot / Warm / Cold** with a summary and a recommended next action, and
+post Hot leads to a **Slack** channel so sales can react immediately.
 
-First, run the development server:
+- **Lead management:** create, list (search, filter, paginate), view, edit, delete; status pipeline `NEW → CONTACTED → QUALIFIED → CLOSED`
+- **AI integration:** Claude analyses every new or edited lead and returns validated JSON
+- **Third-party integration:** Slack Web API notifications for Hot leads, with retries, logging and idempotency
+- **Security:** validation everywhere, optional login, CSRF and rate-limit guards, no secrets in the repo
+
+---
+
+## Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| App | **Next.js 16** (App Router) + **TypeScript** | API routes and UI in one repo; one command to run |
+| Database | **SQLite** via **Prisma 6** | Zero-setup for reviewers; switch to Postgres by changing the provider and `DATABASE_URL` |
+| Validation | **Zod** | One schema per boundary: request bodies, AI output, Slack responses |
+| AI | **Anthropic Claude** (`@anthropic-ai/sdk`, `claude-opus-5-5`) | Structured outputs return schema-constrained JSON |
+| Integration | **Slack Web API** (`chat.postMessage`) | Real auth and real failure modes to handle |
+| Tests | **Vitest** | Unit tests plus integration tests on an isolated SQLite file |
+
+---
+
+## Quick start
+
+Requirements: **Node.js 20+** and npm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/DevSagar007/lead-ai.git
+cd lead-ai
+cp .env.example .env          # then fill in the keys you have (all optional except DATABASE_URL)
+npm install                   # also runs `prisma generate`
+npx prisma migrate dev        # creates prisma/dev.db with the schema
+npm run db:seed               # optional: 3 demo leads (analysed if ANTHROPIC_API_KEY is set)
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Run the checks:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm test          # 70 tests (uses a separate prisma/test.db, never your dev data)
+npm run lint
+npm run build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**The app runs without any API keys.** Without `ANTHROPIC_API_KEY`, leads are saved and analysis
+is marked *failed (AI not configured)*; without Slack credentials, notifications are skipped.
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | yes | SQLite file, e.g. `file:./dev.db` (or a Postgres URL after switching the provider) |
+| `ANTHROPIC_API_KEY` | for AI | Claude API key from the Anthropic Console |
+| `ANTHROPIC_MODEL` | no | Defaults to `claude-opus-5-5` |
+| `SLACK_BOT_TOKEN` | for Slack | Bot token (`xoxb-…`) with the `chat:write` scope |
+| `SLACK_CHANNEL_ID` | for Slack | Channel to post to (the bot must be invited to it) |
+| `APP_BASE_URL` | no | Used for "Open lead" links in Slack. Default `http://localhost:3000` |
+| `DASHBOARD_USER` / `DASHBOARD_PASSWORD` | no | Set both to require a login for the whole app (recommended for any deployment) |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Secrets are read only on the server, never prefixed `NEXT_PUBLIC_`, never logged, and `.env` is git-ignored.
 
-## Deploy on Vercel
+### Slack setup (optional)
+1. Create an app at <https://api.slack.com/apps> → **OAuth & Permissions** → add the bot scope `chat:write`.
+2. Install it to your workspace and copy the **Bot User OAuth Token** (`xoxb-…`) into `SLACK_BOT_TOKEN`.
+3. In Slack, invite the bot to a channel (`/invite @your-app`) and copy the channel ID into `SLACK_CHANNEL_ID`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Next.js pages] -->|fetch JSON| API[Route handlers<br/>src/app/api]
+  P[proxy.ts<br/>login · CSRF · rate limit] --> API
+  API --> V[Zod validation]
+  V --> S[Services<br/>lead · analysis · notification]
+  S --> DB[(SQLite via Prisma)]
+  S -->|after response| AI[Claude API]
+  S -->|HOT leads| SL[Slack Web API]
+```
+
+```
+src/
+  proxy.ts                  login, same-origin check, rate limits (runs before every request)
+  app/                      pages + thin API route handlers (parse → service → response)
+  components/               client UI: forms, analysis panel, Slack panel
+  server/
+    validation/lead.ts      Zod schemas for every request
+    services/               business logic: leads, status rules, AI analysis, notifications
+    ai/                     prompt, output schema, Claude client + error mapping
+    integrations/slack.ts   Slack client: auth, retries, timeouts, escaping
+    security/guards.ts      Basic auth, origin check, rate limiter (pure functions)
+    errors.ts, http.ts      one error format; safe JSON body reading
+prisma/                     schema, migrations, seed
+test/                       unit + DB-backed integration tests
+```
+
+**Request flow for a new lead:** `POST /api/leads` → proxy checks → Zod validation → lead saved →
+**201 returned immediately** → Claude analysis runs in the background (`after()`) → result stored
+on the lead → if HOT, Slack is notified → the detail page polls and shows the result.
+
+### Database
+
+| Table | Purpose |
+|---|---|
+| `Lead` | contact fields, `status`, AI result (`category`, `aiSummary`, `aiNextAction`, raw JSON in `aiRaw`), `analysisStatus` + `analysisError`, `categoryRank` for "hottest first" sorting |
+| `IntegrationLog` | one row per Slack attempt: success, Slack error code, HTTP status, attempts |
+
+Unique email per lead (duplicates return `409`). Indexes on status, category and (rank, createdAt).
+
+### Business rules
+- **Status pipeline:** forward moves only (skipping allowed), any status → `CLOSED`, `CLOSED` is final. Invalid moves return `409`; the UI only offers valid ones.
+- **AI never blocks a lead:** the lead is saved first; analysis failures are stored and retryable.
+- **Edits re-trigger analysis:** changing the message resets the analysis and runs it again; a result for an outdated message is discarded.
+- **Hottest first:** list is sorted by category (HOT → WARM → COLD → unscored), then newest.
+
+---
+
+## AI implementation
+
+`src/server/ai/` · `src/server/services/analysisService.ts`
+
+1. **Input:** name, email *domain*, company and message, wrapped in `<lead>` tags. Phone and the email local part are never sent (data minimisation).
+2. **Call:** `client.beta.messages.parse()` with a Zod **structured output** format, `effort: "low"` (it's a classification task), 30 s timeout, SDK retries (2) for 429/5xx/network errors, and server-side refusal fallbacks.
+3. **Output contract** (validated twice: by the API's JSON schema, then by our stricter Zod schema):
+
+```json
+{
+  "category": "HOT",
+  "summary": "COO of Northwind needs a CRM for 40 sales reps this quarter.",
+  "nextAction": "Call within 24 hours to book a demo and send pricing.",
+  "reasoning": "Approved budget, go-live date, decision-maker, explicit demo request.",
+  "confidence": 0.93
+}
+```
+
+4. **Scoring rubric** (in the system prompt): HOT = clear buying intent with concrete signals (budget, timeline, volume, demo/pricing request, decision-maker); WARM = interest but vague; COLD = no intent (job seekers, vendors, spam, empty).
+5. **Failure handling:** missing key, auth error, unknown model, rate limit, timeout, connection error, refusal, truncated output and invalid fields each map to a clear message stored on the lead. The **Re-analyze** button retries.
+6. **Prompt injection:** customer text is delimited and declared as data; tags inside it are neutralised. Output is schema-validated and the AI can only write a category and text, never trigger actions.
+
+---
+
+## Third-party integration (Slack)
+
+`src/server/integrations/slack.ts` · `src/server/services/notificationService.ts`
+
+- **When:** after a lead is analysed as **HOT** (and on manual *Send now / Retry*).
+- **Auth:** bot token as `Authorization: Bearer`, server-side only.
+- **Error handling:**
+
+| Case | Behaviour |
+|---|---|
+| Not configured | skipped, app works normally |
+| HTTP 200 with `ok: false` (Slack's error style) | treated as failure, Slack error code stored |
+| `invalid_auth`, `channel_not_found`, `not_in_channel`… | no retry (configuration problem) |
+| 429 | wait `Retry-After` (capped at 30 s), retry |
+| 5xx, network error, 5 s timeout | exponential backoff (0.5 s, 1 s), max 3 attempts |
+| Unparseable response | no retry (a repost could duplicate the message) |
+
+- **Idempotency:** a lead is posted at most once; re-analysis or double clicks don't re-post.
+- **Audit:** every attempt is stored in `IntegrationLog` and shown on the lead page.
+- **Data handling:** customer text is escaped so it can't trigger `@channel` or fake links; email and phone are not sent.
+
+---
+
+## API reference
+
+All responses are JSON. Errors always look like `{ "error": { "code", "message", "details?" } }`.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/leads?q=&status=&category=&page=&pageSize=` | List leads (HOT first), with search, filters and pagination |
+| `POST` | `/api/leads` | Create a lead → `201`; AI analysis starts in the background |
+| `GET` | `/api/leads/:id` | Lead with its latest Slack attempts |
+| `PATCH` | `/api/leads/:id` | Partial update (fields and/or `status`) |
+| `DELETE` | `/api/leads/:id` | Delete → `204` |
+| `POST` | `/api/leads/:id/analyze` | Run AI analysis now and return `{ outcome, lead }` |
+| `POST` | `/api/leads/:id/notify` | Send/retry the Slack notification for a HOT lead |
+
+Status codes: `400` validation · `401` login required · `403` cross-origin · `404` not found ·
+`409` duplicate email / invalid status change · `413` body over 16 KB · `415` not JSON · `429` rate limited.
+
+```bash
+curl -X POST http://localhost:3000/api/leads \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Jane Doe","email":"jane@acme.example","company":"Acme","message":"We need 50 seats next month, budget approved. Can we book a demo?"}'
+```
+
+---
+
+## Security
+
+Validation on every input (strict Zod schemas, length limits, no mass assignment) · optional login
+for the whole app · same-origin check for writes (CSRF) · JSON-only bodies with a 16 KB cap · per-IP
+rate limits on creation and on AI/Slack actions · security headers · generic 500s without stack
+traces · secrets only in server env. Details and trade-offs: [docs/DECISIONS.md](docs/DECISIONS.md#15-security-layers-phase-4).
+
+---
+
+## Key decisions
+
+Short write-ups with alternatives and trade-offs are in **[docs/DECISIONS.md](docs/DECISIONS.md)**, including:
+Next.js full-stack vs separate API · SQLite/Prisma · `after()` vs a job queue · structured outputs plus a
+second validation · SDK-managed retries for the AI vs hand-written retries for Slack · stale-result guard ·
+prompt-injection handling · Slack vs other integrations · security layers.
+
+---
+
+## Testing
+
+70 tests (`npm test`):
+- **Validation & business rules:** schemas, status transitions, ranking
+- **AI:** success, malformed/oversized output, refusal, truncation, auth/rate-limit/timeout errors, prompt delimiting (Claude SDK mocked)
+- **Slack:** Bearer auth, `ok:false`, Retry-After, backoff, timeouts, no-retry cases, escaping (fetch mocked)
+- **Integration (real SQLite test DB):** analysis is stored or failure recorded, stale results dropped, Slack idempotency and retry logging
+- **Security:** Basic auth, origin check, rate limiter, body size and content-type
+
+---
+
+## AI tools used
+
+- **Claude Code (Anthropic, Claude Opus 5.5)** in the Claude desktop app was used throughout:
+  breaking the assignment into phases, scaffolding the project, writing code, tests and documentation,
+  and running the checks (tests, lint, build, and live `curl`/browser checks of each endpoint and failure path).
+- Each phase was done as a separate commit, so the history shows how the project was built.
+  Commits co-written with Claude carry a `Co-Authored-By` line.
+- The Anthropic SDK usage (structured outputs, error classes, retries) was checked against the
+  official SDK documentation rather than written from memory.
+
+> **TODO (author):** describe in your own words what you reviewed, changed or decided yourself.
+
+---
+
+## Known limitations & next steps
+
+- **Background work isn't durable:** analysis runs via `after()`. If the server restarts mid-analysis the lead stays *pending* (Re-analyze recovers it). Production: a job queue (e.g. BullMQ) with retries.
+- **Single-instance rate limiting:** in-memory; multiple instances need Redis. Client IP from `X-Forwarded-For` is only trustworthy behind a trusted proxy.
+- **Basic auth only:** no user accounts or roles. Production: real auth (e.g. Auth.js) with per-user access and an audit trail.
+- **Slack race:** two simultaneous *first* sends for the same lead could both post; a unique "sent" marker or a queue would close it.
+- **Missing lead page returns HTTP 200:** the not-found UI renders correctly, but because the page streams, the status code is already sent.
+- **`npm audit`:** high-severity advisories in Prisma's CLI config loader (build/migrate time only); fixed in Prisma 7, a breaking upgrade.
+- **SQLite:** fine for a demo; use Postgres for concurrent writers. No encryption at rest for PII.
+- **AI quality** is checked by tests on behaviour, not accuracy. Next step: a labelled set of leads to measure agreement with human judgement.
