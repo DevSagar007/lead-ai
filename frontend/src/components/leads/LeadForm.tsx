@@ -83,7 +83,8 @@ export function LeadForm({
       "aria-describedby": error ? `${k}-error` : undefined,
     };
     return (
-      <div className={k === "message" ? "grid gap-2 sm:col-span-2" : "grid gap-2"}>
+      // content-start: keep label and input at the top when the field next to it shows an error
+      <div className={k === "message" ? "grid content-start gap-2 sm:col-span-2" : "grid content-start gap-2"}>
         <Label htmlFor={k}>
           {label}
           {opts.required && <span className="text-destructive">*</span>}
