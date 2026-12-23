@@ -6,16 +6,16 @@ but every line must be explainable in the follow-up interview.
 ## Scoring rubric (drives every priority decision)
 | Area | Marks | Where it lives |
 |---|---|---|
-| Third-party integration | 25 | `src/server/modules/notifications/`, `src/server/integrations/slack/` |
-| AI integration | 25 | `src/server/modules/analysis/`, `src/server/integrations/anthropic/` |
-| Business logic & problem-solving | 20 | `src/server/modules/leads/`, `src/server/workflows/` |
+| Third-party integration | 25 | `backend/src/modules/notifications/`, `backend/src/integrations/slack/` |
+| AI integration | 25 | `backend/src/modules/analysis/`, `backend/src/integrations/anthropic/` |
+| Business logic & problem-solving | 20 | `backend/src/modules/leads/`, `backend/src/workflows/` |
 | Code quality & technical implementation | 20 | everywhere: types, validation, tests |
 | Documentation & explanation | 10 | `README.md`, `docs/DECISIONS.md` |
 
 UI polish is NOT scored. Functionality + sound reasoning is.
 
 ## Stack (decided)
-- Node.js + Express 5 API (`src/server`, port 4000) + Next.js (App Router) frontend (port 3000); `/api/*` is rewritten to Express
+- Two separate apps: `backend/` (Node.js + Express 5 API, port 4000) and `frontend/` (Next.js App Router, port 3000, calls the API at `NEXT_PUBLIC_API_URL`)
 - Prisma ORM + SQLite (dev, zero-setup for reviewers); Postgres-ready via `DATABASE_URL`
 - Zod for every input boundary (HTTP body, AI output, third-party responses)
 - AI: Anthropic Claude API (`@anthropic-ai/sdk`), structured JSON output
@@ -31,13 +31,13 @@ UI polish is NOT scored. Functionality + sound reasoning is.
 - `/docs-and-interview` — README template, DECISIONS.md, interview prep
 
 ## Rules
-- Never commit `.env`. Keep `.env.example` up to date with every variable.
+- Never commit `.env`. Keep each app's `.env.example` up to date. Secrets go in `backend/.env` only.
 - AI or integration failure must NEVER fail lead creation. Lead saves first; enrichment is best-effort and recorded.
 - Validate everything crossing a boundary with Zod. Never trust AI output shape.
 - Small commits with clear messages — reviewers read history.
-- Two processes: the Express API (`src/server`) and the Next.js frontend (`src/app`, `src/client`). The frontend
-  reaches the API over HTTP only, never by import. Pure shared code lives in `src/shared`.
+- `backend/` and `frontend/` never import each other and share no code; the frontend uses HTTP only. An API contract
+  change also needs `frontend/src/types/lead.ts`. Read `frontend/AGENTS.md` before changing Next.js code.
 - Modular monolith API: `server.ts → app.ts → workflows → modules → integrations → shared/config`. Inside a module:
   routes → controller → service → repository (only repositories use Prisma). Use another module only through its
-  `index.ts`/`<name>.types.ts`; cross-module flows go in `src/server/workflows/` and are injected by `app.ts`.
-  `test/architecture.test.ts` enforces this.
+  `index.ts`/`<name>.types.ts`; cross-module flows go in `backend/src/workflows/` and are injected by `app.ts`.
+  `test/architecture.test.ts` in each app enforces this. Run npm commands inside the app's folder.

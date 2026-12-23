@@ -1,6 +1,6 @@
 ---
 name: integration
-description: Build or change the third-party integration (Slack notifications for Hot leads) — auth, retries, timeouts, error handling, logging. Use for anything in src/server/integrations. Worth 25 marks.
+description: Build or change the third-party integration (Slack notifications for Hot leads) — auth, retries, timeouts, error handling, logging. Use for anything in backend/src/modules/notifications or backend/src/integrations/slack. Worth 25 marks.
 ---
 
 # Third-party integration — Slack
@@ -13,10 +13,10 @@ Alternatives you can mention: HubSpot CRM sync, email via Resend, email verifica
 
 ## Setup
 1. api.slack.com/apps → Create app → Bot token scope `chat:write`
-2. Install to workspace → copy `xoxb-…` into `.env` as `SLACK_BOT_TOKEN`
+2. Install to workspace → copy `xoxb-…` into `backend/.env` as `SLACK_BOT_TOKEN`
 3. Invite bot to channel, copy channel id → `SLACK_CHANNEL_ID`
 
-## Client design (`src/server/modules/notifications/slack-client.ts`)
+## Client design (`backend/src/integrations/slack/slack.client.ts`)
 ```ts
 interface NotifyResult { success: boolean; statusCode?: number; error?: string; attempts: number }
 async function notifyHotLead(lead): Promise<NotifyResult>

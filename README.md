@@ -15,8 +15,8 @@ post Hot leads to a **Slack** channel so sales can react immediately.
 
 | Layer | Choice | Why |
 |---|---|---|
-| API | **Node.js + Express 5** + **TypeScript** | Separate backend process; modular monolith (routes → controller → service → repository) |
-| Frontend | **Next.js 16** (App Router) | Pages only; `/api/*` is proxied to the Express API, so the browser stays same-origin |
+| API | **Node.js + Express 5** + **TypeScript** | Its own app in `backend/`; modular monolith (routes → controller → service → repository) |
+| Frontend | **Next.js 16** (App Router) | Its own app in `frontend/`; UI only, talks to the API over HTTP |
 | Database | **SQLite** via **Prisma 6** | Zero-setup for reviewers; switch to Postgres by changing the provider and `DATABASE_URL` |
 | Validation | **Zod** | One schema per boundary: request bodies, AI output, Slack responses |
 | AI | **Anthropic Claude** (`@anthropic-ai/sdk`, `claude-opus-5-5`) | Structured outputs return schema-constrained JSON |
@@ -30,39 +30,45 @@ post Hot leads to a **Slack** channel so sales can react immediately.
 
 Requirements: **Node.js 22.9+** (for `--env-file-if-exists`) and npm.
 
+The repository holds **two independent apps**. Each has its own `package.json`, lockfile, environment file,
+tests and build; neither imports the other. Run each in its own terminal.
+
+**1. Backend** (Express API, <http://localhost:4000>)
+
 ```bash
-git clone https://github.com/DevSagar007/lead-ai.git
-cd lead-ai
-cp .env.example .env          # then fill in the keys you have (all optional except DATABASE_URL)
+cd backend
+cp .env.example .env          # fill in the keys you have (all optional except DATABASE_URL)
 npm install                   # also runs `prisma generate`
 npm run db:migrate            # creates prisma/dev.db with the schema
 npm run db:seed               # optional: 3 demo leads (analysed if ANTHROPIC_API_KEY is set)
-npm run dev                   # API on http://localhost:4000 + frontend on http://localhost:3000
+npm run dev
 ```
 
-Open **http://localhost:3000**. `npm run dev` starts both processes (with `concurrently`); they can also
-run separately:
-
-| Command | What it runs |
-|---|---|
-| `npm run dev` | both, in watch mode |
-| `npm run dev:api` | Express API only (`tsx watch src/server/server.ts`) on `API_PORT` (4000) |
-| `npm run dev:web` | Next.js only (needs the API running at `API_BASE_URL`) |
-| `npm run build` | `build:api` (esbuild → `dist/server.cjs`) then `build:web` (`next build`) |
-| `npm start` | both production servers (`start:api` = `node dist/server.cjs`, `start:web` = `next start`) |
-| `npm run db:migrate` / `db:deploy` / `db:seed` | Prisma migrate (dev) / apply migrations (prod) / demo data |
-
-**API base URL:** `http://localhost:4000/api` directly, or `http://localhost:3000/api` through the frontend
-(the same API, proxied). Health check: `GET /api/health`.
-
-Run the checks:
+**2. Frontend** (Next.js, <http://localhost:3000>)
 
 ```bash
-npm test              # 131 tests (uses a separate prisma/test.db, never your dev data)
-npm run lint
-npm run build
-npm run check:bundle  # after build: fails if Prisma, AI/Slack code or secret names reach the browser bundle
+cd frontend
+cp .env.example .env.local    # NEXT_PUBLIC_API_URL, defaults to http://localhost:4000
+npm install
+npm run dev
 ```
+
+Open **http://localhost:3000** (not `127.0.0.1`: the API accepts exactly the origin in `APP_BASE_URL`).
+
+| | In `backend/` | In `frontend/` |
+|---|---|---|
+| Install | `npm install` | `npm install` |
+| Develop | `npm run dev` | `npm run dev` |
+| Build | `npm run build` (esbuild → `dist/server.cjs`) | `npm run build` (set `NEXT_PUBLIC_API_URL` first: it is fixed at build time) |
+| Start | `npm start` | `npm start` |
+| Test | `npm test` (134 tests, own `prisma/test.db`) | `npm test` (16 tests) |
+| Lint / types | `npm run lint` / `npm run typecheck` | `npm run lint` / `npm run typecheck` |
+| Other | `npm run db:migrate`, `db:deploy` (production), `db:seed` | `npm run check:bundle` (after build: no server code or secret names in the browser files) |
+
+**Optional shortcuts from the root:** `npm install && npm run install:all`, then `npm run dev`, `build`, `start`,
+`test` or `lint` run the same command in both apps.
+
+**API base URL:** `http://localhost:4000/api`. Health check: `GET /api/health`.
 
 **The app runs without any API keys.** Without `ANTHROPIC_API_KEY`, leads are saved and analysis
 is marked *failed (AI not configured)*; without Slack credentials, notifications are skipped.
@@ -71,20 +77,26 @@ is marked *failed (AI not configured)*; without Slack credentials, notifications
 
 ## Environment variables
 
+**`backend/.env`**: all secrets live here.
+
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | yes | SQLite file, e.g. `file:./dev.db` (or a Postgres URL after switching the provider) |
+| `API_PORT` | no | Port of the API. Default `4000` |
+| `APP_BASE_URL` | no | The frontend's URL: the only browser origin allowed (CORS and CSRF), and "Open lead" links in Slack. Default `http://localhost:3000` |
+| `TRUST_PROXY` | no | Number of reverse proxies in front of the API. Default `0`: `X-Forwarded-For` is ignored, because clients can fake it |
 | `ANTHROPIC_API_KEY` | for AI | Claude API key from the Anthropic Console |
 | `ANTHROPIC_MODEL` | no | Defaults to `claude-opus-5-5` |
 | `SLACK_BOT_TOKEN` | for Slack | Bot token (`xoxb-…`) with the `chat:write` scope |
 | `SLACK_CHANNEL_ID` | for Slack | Channel to post to (the bot must be invited to it) |
-| `API_PORT` | no | Port of the Express API. Default `4000` (not `PORT`, which tools often set for the frontend) |
-| `APP_BASE_URL` | no | The frontend's URL: "Open lead" links in Slack, and the browser origin the API accepts writes from. Default `http://localhost:3000` |
-| `API_BASE_URL` | no | Where the frontend finds the API (rewrite target and server-side fetches). Default `http://localhost:4000`. Read at build and start |
-| `DASHBOARD_USER` / `DASHBOARD_PASSWORD` | no | Set both to require a login for the whole app (recommended for any deployment). Both processes read them |
+| `DASHBOARD_USER` / `DASHBOARD_PASSWORD` | no | Set both to require a login for the API and all pages (recommended for any deployment) |
+| `SESSION_COOKIE_DOMAIN` | no | Only with the login on and different hosts: the shared parent domain, e.g. `example.com` for `app.` and `api.` |
 
-Both processes load `.env` (the API via `--env-file-if-exists`, Next.js by itself). Secrets are used only by the
-API, never prefixed `NEXT_PUBLIC_`, never logged, and `.env` is git-ignored.
+**`frontend/.env.local`**: public configuration only, no secrets.
+
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | no | Where the backend runs. Default `http://localhost:4000`. Visible in the browser and fixed at build time |
 
 ### Slack setup (optional)
 1. Create an app at <https://api.slack.com/apps> → **OAuth & Permissions** → add the bot scope `chat:write`.
@@ -95,24 +107,23 @@ API, never prefixed `NEXT_PUBLIC_`, never logged, and `.env` is git-ignored.
 
 ## Architecture
 
-Two processes in one repository:
+Two independent apps in one repository:
 
-| Process | Code | Port | Does |
+| App | Folder | Port | Does |
 |---|---|---|---|
-| **API** — Node.js + Express | `src/server/` | `4000` (`API_PORT`) | all business logic, database, AI and Slack, validation, security |
-| **Frontend** — Next.js | `src/app/`, `src/client/`, `src/proxy.ts` | `3000` | pages and UI only; no API routes, no database access |
+| **Backend**: Node.js + Express | `backend/` | `4000` | all business logic, database, AI and Slack, validation, security |
+| **Frontend**: Next.js | `frontend/` | `3000` | pages and UI only; no API routes, database access or secrets |
 
-The browser only ever talks to the frontend's origin: Next.js **rewrites `/api/*` to the Express API**
-(`next.config.ts`), so the UI's fetch URLs did not change and no CORS is needed. Server-rendered pages
-call the API over HTTP too (`src/app/_lib/backend.ts`, forwarding the visitor's login header).
-`src/shared/` holds pure code both sides use (statuses, transition rules, response types, the Basic-auth check).
+The frontend calls the API at `NEXT_PUBLIC_API_URL`: from the browser (`src/lib/api.ts`) and while rendering
+pages on its server (`src/lib/api.server.ts`). The apps share no code: the frontend has its own response types
+(`src/types/lead.ts`) and a small copy of the status rule, used only to hide invalid choices. The API enforces it.
 
 ```mermaid
 flowchart LR
-  B[Browser] -->|pages| N[Next.js :3000<br/>proxy.ts: page login]
-  B -->|/api/* rewritten| E
-  N -->|server-side fetch| E[Express API :4000]
-  E --> MW[middleware<br/>headers · login · CSRF · rate limits]
+  B[Browser] -->|pages| N[frontend: Next.js :3000]
+  B -->|fetch, CORS| E
+  N -->|login check, page data| E[backend: Express :4000]
+  E --> MW[middleware<br/>headers · CORS · login · CSRF · rate limits]
   MW --> L[leads module]
   MW --> AN[analysis module]
   MW --> NO[notifications module]
@@ -126,43 +137,44 @@ flowchart LR
   L & AN & NO --> R[(SQLite via Prisma)]
 ```
 
-The API is a **modular monolith**: one deployable process, split into feature modules with their own
+The backend is a **modular monolith**: one deployable process, split into feature modules with their own
 routes, controller, service, repository and types, and one-way dependencies.
 
 ```
-src/
-  server/                                Express API (separate Node.js process)
-    server.ts                            bootstrap: listen on API_PORT, graceful shutdown
-    app.ts                               createApp(): middleware pipeline + module routers (no listen → testable)
-    config/env.ts                        environment, validated with Zod at startup
-    shared/
-      db/prisma.ts  db/prisma-errors.ts  Prisma client, unique/not-found error checks
-      errors/app-error.ts                AppError + the { error: { code, message, details } } mapping
-      middleware/                        security-headers, basic-auth, same-origin, rate-limit, json-body, error-handler
-      utils/                             rate-limiter, request (client IP, origin check), background-tasks
-    integrations/
-      anthropic/anthropic.client.ts      SDK client, timeouts/retries, error → safe message
-      slack/slack.client.ts              chat.postMessage with retries, backoff, Retry-After, escaping
-    modules/
-      leads/          lead.routes · lead.controller · lead.service · lead.repository · lead.validation · lead.types · index
-      analysis/       analysis.routes · .controller · .service · .repository · .validation · .types · .prompt · .analyzer · index
-      notifications/  notification.routes · .controller · .service · .repository · .types · .message · index
-    workflows/
-      lead-enrichment.ts                 analyse a lead, then notify if HOT (the only cross-module flow)
-  app/                                   Next.js pages (server components) + layout
-    _lib/backend.ts                      server-side fetch to the API (server-only)
-  client/                                browser code ("use client" only on interactive components)
-    components/ui/                       shadcn/ui components (generated by the shadcn CLI, see components.json)
-    components/                          app-sidebar, lead-badges
-    features/                            LeadForm, LeadActions, LeadFilters, AnalysisPanel, IntegrationPanel
-    hooks/  lib/api.ts                   useApiAction, useRefreshWhile; typed fetch to /api
-  shared/
-    leads/types.ts  rules.ts  api-types.ts   statuses, categories, canTransition, categoryRank, response shapes
-    security/basic-auth.ts               constant-time Basic-auth check (used by both processes)
-  proxy.ts                               Next.js: login for pages (the API checks its own)
-prisma/                                  schema, migrations, seed
-test/                                    unit, DB-backed, HTTP (real Express on a random port) and architecture tests
-scripts/check-client-bundle.mjs          post-build scan of the browser bundle
+├── backend/                                 Node.js + Express + TypeScript
+│   ├── package.json  tsconfig.json  .env.example
+│   ├── prisma/                              schema, migrations, seed
+│   ├── src/
+│   │   ├── server.ts                        listen on API_PORT, graceful shutdown
+│   │   ├── app.ts                           createApp(): middleware + module routers (no listen → testable)
+│   │   ├── config/env.ts                    environment, validated with Zod at startup
+│   │   ├── shared/
+│   │   │   ├── db/                          Prisma client, unique/not-found error checks
+│   │   │   ├── errors/                      AppError + the { error: { code, message, details } } mapping
+│   │   │   ├── middleware/                  security-headers, auth, same-origin, rate-limit, json-body, error-handler
+│   │   │   └── utils/                       basic-auth, session, request, rate-limiter, background-tasks
+│   │   ├── modules/
+│   │   │   ├── leads/                       lead.routes · controller · service · repository · validation · types · rules · index
+│   │   │   ├── analysis/                    analysis.routes · controller · service · repository · validation · types · prompt · analyzer · index
+│   │   │   └── notifications/               notification.routes · controller · service · repository · types · message · index
+│   │   ├── integrations/
+│   │   │   ├── anthropic/                   SDK client, timeouts/retries, error → safe message
+│   │   │   └── slack/                       chat.postMessage with retries, backoff, Retry-After, escaping
+│   │   └── workflows/lead-enrichment.ts     analyse a lead, then notify if HOT (the only cross-module flow)
+│   └── test/                                unit, DB-backed, HTTP and architecture tests
+├── frontend/                                Next.js + React + TypeScript
+│   ├── package.json  tsconfig.json  next.config.ts  .env.example
+│   ├── src/
+│   │   ├── app/                             pages and layout
+│   │   ├── components/                      leads/, analysis/, notifications/, ui/ (shadcn), sidebar, breadcrumb, badges
+│   │   ├── hooks/                           useApiAction, useRefreshWhile, use-mobile
+│   │   ├── lib/                             api.ts (browser), api.server.ts (pages), lead-rules, parse-ai-raw
+│   │   ├── types/lead.ts                    API response types
+│   │   └── proxy.ts                         page login, checked by the backend
+│   ├── scripts/check-client-bundle.mjs      post-build scan of the browser files
+│   └── test/                                API client, login proxy and architecture tests
+├── docs/DECISIONS.md
+└── package.json                             optional shortcuts only
 ```
 
 **Inside a module:** `routes` only declare endpoints → `controller` handles HTTP (parse, validate, status code)
@@ -178,17 +190,21 @@ Cross-module work is **injected, not imported**: the leads router gets an `onLea
 the analysis router a `runAnalysis` function; `app.ts` wires both to `workflows/lead-enrichment.ts`.
 So modules never depend on workflows and there are no cycles.
 
-**Boundary rules** (enforced by `test/architecture.test.ts`):
+**Boundary rules** (enforced by `test/architecture.test.ts` in each app):
 - `server.ts → app.ts → workflows → modules → integrations → shared/config`; the module graph is acyclic.
 - Other code uses a module only through `index.ts` or `<name>.types.ts`.
 - Routes import only their controller and middleware; controllers never touch repositories or Prisma;
   services and repositories never import Express; only repositories use the Prisma client.
 - The Anthropic SDK and the Slack URL appear only in `integrations/`.
-- The frontend (`app/`, `client/`, `proxy.ts`) never imports `src/server`, Express, Prisma, the AI SDK or Node modules;
-  the API never imports Next.js or frontend code; `src/shared` imports nothing outside itself.
-- `src/app` holds only pages, layouts and `_lib/`; `"use client"` only in `src/client` where needed.
+- The backend contains no React or Next.js. The frontend imports no backend code or server packages, reads only
+  `NEXT_PUBLIC_API_URL`, has no API routes, and calls `fetch` only in `lib/` and `proxy.ts`.
 
-**Request flow for a new lead:** browser `POST /api/leads` → Next.js rewrite → Express: security headers →
+**Login across two origins** (only when `DASHBOARD_USER`/`DASHBOARD_PASSWORD` are set): browsers don't send a page's
+Basic login to another origin. So `frontend/src/proxy.ts` asks `GET /api/auth/check` before showing a page. If the login
+is right, the backend returns a signed cookie (12 h, HttpOnly, SameSite=Strict), and the browser sends it with
+its own API calls. The password is configured only in the backend.
+
+**Request flow for a new lead:** browser `POST` to the backend → security headers → CORS →
 login → same-origin check → rate limit → JSON body (16 KB) → Zod validation → lead saved →
 **201 returned** → enrichment runs after the response (`BackgroundTasks`) → Claude result stored →
 if HOT, Slack notified → the detail page polls and shows the result.
@@ -212,7 +228,7 @@ Unique email per lead (duplicates return `409`). Indexes on status, category and
 
 ## AI implementation
 
-`src/server/modules/analysis/` · `src/server/integrations/anthropic/` · `src/server/workflows/lead-enrichment.ts`
+`backend/src/modules/analysis/` · `backend/src/integrations/anthropic/` · `backend/src/workflows/lead-enrichment.ts`
 
 1. **Input:** name, email *domain*, company and message, wrapped in `<lead>` tags. Phone and the email local part are never sent (data minimisation).
 2. **Call:** `client.beta.messages.parse()` with a Zod **structured output** format, `effort: "low"` (it's a classification task), 30 s timeout, SDK retries (2) for 429/5xx/network errors, and server-side refusal fallbacks.
@@ -236,7 +252,7 @@ Unique email per lead (duplicates return `409`). Indexes on status, category and
 
 ## Third-party integration (Slack)
 
-`src/server/modules/notifications/` · `src/server/integrations/slack/`
+`backend/src/modules/notifications/` · `backend/src/integrations/slack/`
 
 - **When:** after a lead is analysed as **HOT** (and on manual *Send now / Retry*).
 - **Auth:** bot token as `Authorization: Bearer`, server-side only.
@@ -259,7 +275,7 @@ Unique email per lead (duplicates return `409`). Indexes on status, category and
 
 ## API reference
 
-Base URL: `http://localhost:4000` (Express) or `http://localhost:3000` (same API through the frontend).
+Base URL: `http://localhost:4000`.
 All responses are JSON. Errors always look like `{ "error": { "code", "message", "details?" } }`.
 
 | Method | Path | Description |
@@ -271,8 +287,9 @@ All responses are JSON. Errors always look like `{ "error": { "code", "message",
 | `DELETE` | `/api/leads/:id` | Delete → `204` |
 | `POST` | `/api/leads/:id/analyze` | Run AI analysis now and return `{ outcome, lead }` |
 | `POST` | `/api/leads/:id/notify` | Send/retry the Slack notification for a HOT lead |
-| `GET` | `/api/leads/stats` | Counts for the dashboard: `{ total, hot, warm, cold, unscored }` (added with the Express move) |
-| `GET` | `/api/notifications/status` | `{ slack: { configured } }` for the lead page (added with the Express move) |
+| `GET` | `/api/leads/stats` | Counts for the dashboard: `{ total, hot, warm, cold, unscored }` |
+| `GET` | `/api/notifications/status` | `{ slack: { configured } }` for the lead page |
+| `GET` | `/api/auth/check` | For the frontend: `204` (plus a login cookie) if the Basic login is right or off, else `401` |
 | `GET` | `/api/health` | `{ status: "ok" }`, no login needed |
 
 Status codes: `400` validation · `401` login required · `403` cross-origin · `404` not found ·
@@ -291,8 +308,8 @@ curl -X POST http://localhost:4000/api/leads \
 Validation on every input (strict Zod schemas, length limits, no mass assignment) · optional login
 for the whole app · same-origin check for writes (CSRF) · JSON-only bodies with a 16 KB cap · per-IP
 rate limits on creation and on AI/Slack actions · security headers · generic 500s without stack
-traces · secrets only in server env. These were Next.js proxy checks; they are now Express middleware
-in the same order (`src/server/app.ts`), and the frontend keeps its own login for pages. Details and trade-offs: [docs/DECISIONS.md](docs/DECISIONS.md#15-security-layers-phase-4).
+traces · CORS for the frontend origin only · secrets only in the backend's env. The order is in
+`backend/src/app.ts`. Details and trade-offs: [docs/DECISIONS.md](docs/DECISIONS.md#15-security-layers-phase-4).
 
 ---
 
@@ -307,15 +324,16 @@ prompt-injection handling · Slack vs other integrations · security layers.
 
 ## Testing
 
-131 tests (`npm test`):
+150 tests: 134 in `backend/`, 16 in `frontend/` (`npm test` in each):
 - **Validation & business rules:** schemas, status transitions, ranking
 - **AI:** success, malformed/oversized output, refusal, truncation, auth/rate-limit/timeout errors, prompt delimiting (Claude SDK mocked)
 - **Slack:** Bearer auth, `ok:false`, Retry-After, backoff, timeouts, no-retry cases, escaping (fetch mocked)
 - **Integration (real SQLite test DB):** analysis is stored or failure recorded, stale results dropped, Slack idempotency and retry logging
-- **Security (unit):** Basic auth, origin check, rate limiter, client IP, background tasks
-- **Security (HTTP):** login, CSRF, rate limits, security headers and safe 500s as Express middleware
+- **Security (unit):** Basic auth, origin check, rate limiter, login cookie, background tasks
+- **Security (HTTP):** login and its cookie, CORS, CSRF, rate limits, security headers and safe 500s as Express middleware
 - **HTTP contract:** every endpoint called on the real Express app (random port): status codes, response shapes, error bodies, background scheduling
-- **Architecture:** frontend/API split, module boundaries, routes → controller → service → repository, dependency direction (fails if a new import breaks them)
+- **Frontend:** API client, page login proxy, status choices
+- **Architecture (each app):** frontend/backend split, module boundaries, routes → controller → service → repository, dependency direction (fails if a new import breaks them)
 
 ---
 
@@ -336,10 +354,11 @@ prompt-injection handling · Slack vs other integrations · security layers.
 ## Known limitations & next steps
 
 - **Background work isn't durable:** analysis runs in memory after the response (`BackgroundTasks`). On SIGINT/SIGTERM the API waits up to 10 s for it; a crash or hard kill loses it and the lead stays *pending* (Re-analyze recovers it). No queue was added on purpose; production: a job queue (e.g. BullMQ) with retries.
-- **Single-instance rate limiting:** in-memory; multiple instances need Redis. Client IP from `X-Forwarded-For` is only trustworthy behind a trusted proxy.
+- **Single-instance rate limiting:** in-memory; multiple instances need Redis. Behind a reverse proxy, set `TRUST_PROXY`, or all visitors share one limit.
 - **Basic auth only:** no user accounts or roles. Production: real auth (e.g. Auth.js) with per-user access and an audit trail.
 - **Slack race:** two simultaneous *first* sends for the same lead could both post; a unique "sent" marker or a queue would close it.
-- **Two processes to run and deploy:** the frontend must reach the API at `API_BASE_URL`; the rewrite adds one local hop per API call.
+- **Two apps to deploy:** API changes must be made in the backend and in the frontend's types. With the login on, both must share a parent domain, or the browser won't send the cookie.
+- **Login cookie lasts 12 hours:** a tab left open longer gets "Login required" on its next action; reloading fixes it.
 - **Missing lead page returns HTTP 200:** the not-found UI renders correctly, but because the page streams, the status code is already sent.
 - **`npm audit`:** high-severity advisories in Prisma's CLI config loader (build/migrate time only); fixed in Prisma 7, a breaking upgrade.
 - **SQLite:** fine for a demo; use Postgres for concurrent writers. No encryption at rest for PII.

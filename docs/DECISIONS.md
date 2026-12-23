@@ -194,3 +194,24 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
 - **Build:** esbuild bundles `src/server` into `dist/server.cjs` (resolves the `@/` alias; packages stay external).
 - **Trade-off:** two processes to run and deploy, and one extra local hop for each browser API call.
 - **No schema or migration changes.**
+
+## 21. Two separate apps: `backend/` and `frontend/`
+- **Decision:** the single package with `src/server`, `src/client` and `src/shared` became two packages with their own
+  dependencies, env file, tests and build. The browser calls the API directly (`NEXT_PUBLIC_API_URL`) instead of
+  through a Next.js rewrite. Paths in decisions 1–20 refer to the layout of their time.
+- **Why:** each app can be installed, tested and deployed alone, and server code or secrets cannot reach the
+  frontend because they are not in its package.
+- **No shared package:** the only shared code was types, one status rule and the Basic-auth check. The frontend keeps
+  its own types and a display-only copy of the rule; the API stays the authority (409). A shared package would
+  tie the builds together again. Cost: a contract change is made in two places.
+- **Login:** the browser does not send Basic credentials to another origin, and shows no login prompt for a CORS
+  request, so with the login on every edit would have failed with 401. The frontend now asks the backend to check the
+  login for each page and passes on a signed, HttpOnly, SameSite=Strict cookie. It is stateless (expiry + HMAC keyed by
+  the login), so changing the password revokes it, and it can't renew itself.
+  Rejected: password in the frontend's env (a secret there), passing it to browser code (readable by any script).
+- **Backend down:** the page login check lets the request through. The frontend holds no lead data, so only the
+  error page or an empty form can be seen.
+- **CORS is not CSRF protection:** a cross-site POST without a body needs no preflight, so the Origin check on writes stays.
+- **Client IP:** requests used to arrive through Next.js, so `X-Forwarded-For` was read. Clients now connect directly and
+  could fake it to escape rate limits, so it is ignored unless `TRUST_PROXY` says how many proxies there are.
+- **No schema, migration, endpoint or response changes**; `GET /api/auth/check` is the only addition.
