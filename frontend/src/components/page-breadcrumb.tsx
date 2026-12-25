@@ -14,7 +14,6 @@ import {
 
 type Crumb = { label: string; href?: string };
 
-/** Where the user is, from the URL: the last crumb is the current page, earlier ones are links. */
 function crumbsFor(pathname: string): Crumb[] {
   if (pathname === "/") return [{ label: "Leads" }];
   if (pathname === "/leads/new") return [{ label: "Leads", href: "/" }, { label: "New lead" }];
@@ -47,10 +46,6 @@ function CurrentCrumbs() {
   return <Crumbs crumbs={crumbsFor(usePathname())} />;
 }
 
-/**
- * Page title in the header. With cacheComponents, usePathname suspends on dynamic routes
- * (/leads/[id]) during prerendering, so it sits in Suspense with the app name as fallback.
- */
 export function PageBreadcrumb() {
   return (
     <Suspense fallback={<Crumbs crumbs={[{ label: "Lead AI" }]} />}>

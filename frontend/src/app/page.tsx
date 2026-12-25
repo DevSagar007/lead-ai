@@ -9,7 +9,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { LeadFilters } from "@/components/leads/LeadFilters";
 import { BackendError, backendGet } from "@/lib/api.server";
 
-// The heading renders instantly; DB-backed parts stream in (required by cacheComponents).
 export default function LeadsPage({ searchParams }: PageProps<"/">) {
   return (
     <div className="flex flex-col gap-6">
@@ -72,7 +71,6 @@ const LIST_PARAMS = ["status", "category", "q", "page", "pageSize"] as const;
 
 async function LeadsList({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const raw = await searchParams;
-  // Pass the known filters on; the API validates them.
   const params = new URLSearchParams();
   for (const key of LIST_PARAMS) {
     const value = raw[key];
@@ -82,7 +80,6 @@ async function LeadsList({ searchParams }: { searchParams: PageProps<"/">["searc
 
   let res = await backendGet<LeadPageDto>(`/api/leads?${params}`);
   let filters = Object.fromEntries(params) as { q?: string; status?: string; category?: string };
-  // Bad query params fall back to defaults instead of crashing the page (the API answers 400).
   if (!res.ok && res.status === 400) {
     res = await backendGet<LeadPageDto>("/api/leads");
     filters = {};
@@ -102,7 +99,7 @@ async function LeadsList({ searchParams }: { searchParams: PageProps<"/">["searc
 
   return (
     <div className="flex flex-col gap-4">
-      {/* key: reset the filter inputs when the URL changes (e.g. sidebar "Hot leads" link) */}
+      {/* key: resets the inputs when the URL changes */}
       <LeadFilters key={JSON.stringify(query)} q={query.q} status={query.status} category={query.category} />
 
       <div className="overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs">

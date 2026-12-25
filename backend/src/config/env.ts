@@ -10,28 +10,24 @@ import {
   type Validated,
 } from "@/shared/validation/validate";
 
-export type Env = {
+type Env = {
   NODE_ENV: "development" | "test" | "production";
-  /** Not PORT: tools that start the frontend often set PORT, and the two processes must not share it. */
+  // Not PORT: tools that start the frontend often set that one.
   API_PORT: number;
   DATABASE_URL: string;
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_MODEL: string;
   SLACK_BOT_TOKEN?: string;
   SLACK_CHANNEL_ID?: string;
-  /** How many reverse proxies are in front of the API. 0 = X-Forwarded-For is ignored (clients can fake it). */
   TRUST_PROXY: number;
-  /** The frontend's public URL: links in Slack, and the only browser origin allowed (CORS and CSRF). */
   APP_BASE_URL: string;
   DASHBOARD_USER?: string;
   DASHBOARD_PASSWORD?: string;
-  /** Parent domain when frontend and API use different hosts, e.g. example.com for app. and api. */
   SESSION_COOKIE_DOMAIN?: string;
 };
 
 const raw = text({ trim: false });
 
-/** Unset and "" both mean "not configured": the API runs without AI, Slack or a login. */
 const setting: Field<string | undefined> = (value) => {
   if (value === undefined || value === "") return valid(undefined);
   return raw(value);
@@ -64,16 +60,14 @@ export function validateEnv(source: Record<string, string | undefined>): Validat
   );
 }
 
-// Checked once at startup: a bad value stops the server instead of failing later.
 const checked = validateEnv(process.env);
 if (!checked.ok) {
-  // Names only: never print values, they may be secrets.
+  // Names only: the values may be secrets.
   throw new Error(`Invalid environment configuration: ${checked.issues.map((i) => i.path).join(", ")}`);
 }
 
 export const env = checked.value;
 
-/** Login for the API and the frontend's pages: on only when both values are set. */
 export const dashboardAuth =
   env.DASHBOARD_USER && env.DASHBOARD_PASSWORD
     ? { user: env.DASHBOARD_USER, password: env.DASHBOARD_PASSWORD }

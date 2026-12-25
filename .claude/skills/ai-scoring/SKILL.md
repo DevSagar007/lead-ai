@@ -9,7 +9,7 @@ description: Build or change the AI lead analysis (Hot/Warm/Cold category, summa
 ```
 createLead → save (analysisStatus=PENDING) → analyzeLead(id)
   → build prompt from lead fields
-  → call Claude with structured output (JSON schema / tool use)
+  → call Claude with structured output (JSON schema)
   → validate with `validateLeadAnalysis`
   → success: save category/summary/nextAction, COMPLETED
   → failure: save analysisError, FAILED  (lead stays saved)
@@ -17,30 +17,19 @@ createLead → save (analysisStatus=PENDING) → analyzeLead(id)
 ```
 
 ## Output contract
-```ts
-export const LeadAnalysisSchema = z.object({
-  category: z.enum(["HOT", "WARM", "COLD"]),
-  summary: z.string().min(1).max(300),
-  nextAction: z.string().min(1).max(300),
-  reasoning: z.string().max(500),          // why — great for the interview demo
-  confidence: z.number().min(0).max(1),
-});
-```
+Defined in `analysis.validation.ts` (`AI_OUTPUT_SCHEMA` for Claude, `validateLeadAnalysis` for us):
+category HOT/WARM/COLD · summary and nextAction 1–300 characters · reasoning ≤600 · confidence 0–1.
 
 ## Implementation rules
-- Use `@anthropic-ai/sdk`; model from `ANTHROPIC_MODEL` env (default `claude-opus-5-5`). Check current docs for structured output / tool-use syntax before coding — don't write it from memory.
-- Force structured output (JSON schema or a single forced tool). Still `safeParse` the result — never trust shape.
-- `temperature` low (0–0.3) for consistent classification.
-- Timeout (~20s) and 1–2 retries on 429/5xx/timeout with backoff. No retry on 400/401.
-- Put the scoring rubric in the system prompt, explicit and testable:
-  - HOT: clear buying intent, budget/timeline mentioned, decision-maker, specific need
-  - WARM: interest but vague, exploring, no timeline
-  - COLD: no intent, spam-like, irrelevant, student/job-seeker, empty message
-- **Prompt injection:** lead message is untrusted customer text. Wrap it in delimiters (`<lead_message>…</lead_message>`) and tell the model to treat it as data only. Mention this in README — interviewers love it.
-- Send only what's needed. Don't send phone number to the AI (data minimization — explain why).
+- Model from `ANTHROPIC_MODEL`. Check the current SDK docs before changing the call.
+- Structured outputs, then `validateLeadAnalysis`. Never trust the shape.
+- 30 s timeout; retries come from the SDK (`maxRetries: 2`). Don't add another loop.
+- The rubric is in the system prompt: HOT = clear buying intent with concrete signals; WARM = interest but vague; COLD = no intent.
+- **Prompt injection:** lead text stays inside `<lead>` tags and is declared as data.
+- Send only what is needed: no phone number, only the domain of the email.
 
 ## Fallback
-If `ANTHROPIC_API_KEY` is missing or the call fails after retries: mark FAILED with reason, show "Analysis unavailable — Re-analyze" in UI. Optional: a deterministic rule-based fallback scorer (keywords like "budget", "urgent", "pricing") flagged `source: "rules"` — shows problem-solving.
+If `ANTHROPIC_API_KEY` is missing or the call fails after retries: mark FAILED with reason, show "Analysis unavailable — Re-analyze" in UI.
 
 ## Tests (Vitest, mock the SDK)
 - valid JSON → saved correctly

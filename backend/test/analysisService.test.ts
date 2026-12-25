@@ -48,7 +48,7 @@ describe("analyzeLead", () => {
 
   it("records a failure without losing the lead", async () => {
     const lead = await newLead();
-    const outcome = await analyzeLead(lead.id, null); // AI not configured
+    const outcome = await analyzeLead(lead.id, null);
     expect(outcome.status).toBe("FAILED");
 
     const saved = await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } });
@@ -60,7 +60,6 @@ describe("analyzeLead", () => {
   it("drops a stale result if the message changed during analysis", async () => {
     const lead = await newLead();
     const slowParse = vi.fn(async () => {
-      // The lead is edited while the AI call is in flight.
       await prisma.lead.update({ where: { id: lead.id }, data: { message: "Actually, just browsing" } });
       return { stop_reason: "end_turn", model: "m", parsed_output: analysis };
     }) as unknown as ParseFn;

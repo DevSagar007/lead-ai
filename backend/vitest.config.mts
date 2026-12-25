@@ -4,10 +4,9 @@ import path from "node:path";
 export default defineConfig({
   test: {
     environment: "node",
-    // Integration tests use their own SQLite file, never the dev database.
     env: { DATABASE_URL: "file:./test.db", ANTHROPIC_API_KEY: "" },
     globalSetup: "./test/global-setup.ts",
-    // DB-backed test files share one SQLite file: run files one at a time.
+    // Test files share one SQLite file, so they run one at a time.
     fileParallelism: false,
   },
   resolve: {

@@ -20,7 +20,6 @@ export type LeadFormValues = {
 
 const EMPTY: LeadFormValues = { name: "", email: "", phone: "", company: "", message: "" };
 
-/** Shared create/edit form. The API's validation is the source of truth; we just show its errors. */
 export function LeadForm({
   leadId,
   initial,
@@ -50,7 +49,6 @@ export function LeadForm({
         body: values,
       });
       if (!result.ok) {
-        // Map the API's validation errors (or a single-field conflict) onto the form fields.
         const details = result.error?.details;
         const errs: Record<string, string> = {};
         if (Array.isArray(details)) {
@@ -83,7 +81,6 @@ export function LeadForm({
       "aria-describedby": error ? `${k}-error` : undefined,
     };
     return (
-      // content-start: keep label and input at the top when the field next to it shows an error
       <div className={k === "message" ? "grid content-start gap-2 sm:col-span-2" : "grid content-start gap-2"}>
         <Label htmlFor={k}>
           {label}

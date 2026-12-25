@@ -1,11 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { API_URL } from "@/lib/api";
 
-/**
- * Page login. This app holds no credentials: it asks the backend whether the visitor's login is
- * valid. On success the backend also returns a short-lived login cookie, passed on here, which
- * the browser then sends with its own calls to the API.
- */
 export async function proxy(request: NextRequest) {
   const authorization = request.headers.get("authorization");
   let check: Response;
@@ -16,7 +11,7 @@ export async function proxy(request: NextRequest) {
       signal: AbortSignal.timeout(5000),
     });
   } catch {
-    // Backend down: nothing to protect, every lead comes from it. The page shows its error state.
+    // Backend down: let the page show its error state. No lead data is stored here.
     return NextResponse.next();
   }
 
@@ -32,6 +27,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Every page; not static assets.
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

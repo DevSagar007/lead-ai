@@ -3,10 +3,6 @@ import { AI_OUTPUT_SCHEMA, validateLeadAnalysis } from "./analysis.validation";
 import { SYSTEM_PROMPT, buildUserMessage } from "./analysis.prompt";
 import type { AnalysisResult, AnalyzerConfig, LeadForAnalysis, ParseFn } from "./analysis.types";
 
-/**
- * Classifies a lead with Claude. Never throws: every failure becomes
- * `{ ok: false, error }` with a message that is safe to show in the UI.
- */
 export async function analyzeLeadWithAI(
   lead: LeadForAnalysis,
   config: AnalyzerConfig,
@@ -23,10 +19,8 @@ export async function analyzeLeadWithAI(
       max_tokens: 4096,
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: buildUserMessage(lead) }],
-      // Classification is a simple task: low effort keeps it fast and cheap.
       output_config: { effort: "low", format: jsonSchemaOutputFormat(AI_OUTPUT_SCHEMA) },
-      // If the model declines on a safety classifier, the API re-runs the request
-      // on a suitable fallback model inside the same call.
+      // If the model refuses, the API retries on a fallback model in the same call.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
     });
@@ -44,7 +38,7 @@ export async function analyzeLeadWithAI(
     return { ok: false, error: "The AI returned output that did not match the expected format", retryable: true };
   }
 
-  // The SDK only parses the JSON. Check shape, types and our own limits before trusting it.
+  // The SDK only parses the JSON; it does not validate it.
   const checked = validateLeadAnalysis(response.parsed_output);
   if (!checked.ok) {
     const fields = checked.issues.map((i) => i.path).join(", ");

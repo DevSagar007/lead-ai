@@ -1,10 +1,6 @@
 import { useState } from "react";
 import { NETWORK_ERROR, REQUEST_FAILED, apiRequest, type ApiResult } from "@/lib/api";
 
-/**
- * State for a button that calls the API: `busy` while the request runs, `error` with the
- * server's message (or a network error). `run` returns the result, or null if the network failed.
- */
 export function useApiAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

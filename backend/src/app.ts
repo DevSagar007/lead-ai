@@ -14,35 +14,25 @@ import { createNotificationRouter } from "@/modules/notifications";
 import { enrichLead, enrichLeadInBackground } from "@/workflows/lead-enrichment";
 
 export type AppOptions = {
-  /** Login for every /api route; `null` turns it off. Default: DASHBOARD_USER / DASHBOARD_PASSWORD. */
   auth?: { user: string; password: string } | null;
-  /** Browser origins allowed to read responses (CORS) and make writes (CSRF). Default: APP_BASE_URL. */
   allowedOrigins?: string[];
-  /** Reverse proxies in front of the API. Default: TRUST_PROXY. */
   trustProxy?: number;
-  /** Where after-response work runs. Tests pass their own to run it on demand. */
   background?: Pick<BackgroundTasks, "run">;
 };
 
-/**
- * Builds the Express app without listening, so tests can import it.
- * Request pipeline:
- *   security headers → CORS → login → same-origin check on writes → rate limits → module routers → errors
- */
 export function createApp(options: AppOptions = {}): Express {
   const auth = options.auth === undefined ? dashboardAuth : options.auth;
   const allowedOrigins = options.allowedOrigins ?? [new URL(env.APP_BASE_URL).origin];
   const background = options.background ?? new BackgroundTasks();
 
-  // New instances per app: limits are per process (see RateLimiter).
-  const createLimiter = new RateLimiter(20, 60_000); // lead creation: generous for humans, stops floods
-  const actionLimiter = new RateLimiter(10, 60_000); // AI and Slack cost money / can spam a channel
+  const createLimiter = new RateLimiter(20, 60_000);
+  const actionLimiter = new RateLimiter(10, 60_000);
 
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", options.trustProxy ?? env.TRUST_PROXY);
   app.use(securityHeaders);
-  // Before the login: preflights carry no credentials, and the browser must be able to read a 401.
+  // Before the login, so browsers can read a 401 and preflights pass without credentials.
   app.use(
     cors({
       origin: allowedOrigins,
@@ -54,7 +44,6 @@ export function createApp(options: AppOptions = {}): Express {
     }),
   );
 
-  // Liveness probe for process managers; reveals nothing, so it is outside the login.
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
   });
@@ -68,7 +57,6 @@ export function createApp(options: AppOptions = {}): Express {
   app.post("/api/leads", rateLimit(createLimiter));
   app.post(["/api/leads/:id/analyze", "/api/leads/:id/notify"], rateLimit(actionLimiter));
 
-  // Modules don't import workflows: the cross-module flow is wired in here.
   app.use(
     "/api/leads",
     createLeadRouter({

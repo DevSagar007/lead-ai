@@ -12,7 +12,6 @@ const ALL = "ALL";
 
 type Props = { q?: string; status?: string; category?: string };
 
-/** Search + status/category filters. Writes them to the URL; the server page reads them back. */
 export function LeadFilters({ q = "", status, category }: Props) {
   const router = useRouter();
   const [text, setText] = useState(q);

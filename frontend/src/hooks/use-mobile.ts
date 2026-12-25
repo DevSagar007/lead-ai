@@ -9,10 +9,6 @@ function subscribe(onChange: () => void) {
   return () => mql.removeEventListener("change", onChange);
 }
 
-/**
- * True below 768px (the sidebar then opens as a sheet). Reads the media query through
- * useSyncExternalStore instead of setState in an effect; false during server rendering.
- */
 export function useIsMobile() {
   return React.useSyncExternalStore(
     subscribe,

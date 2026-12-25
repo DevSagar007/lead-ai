@@ -8,7 +8,6 @@ const payload = { channel: "C123", text: "hi" };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers });
 
-/** Fake fetch that returns the given responses (or throws errors) in order. */
 function deps(...steps: (Response | Error)[]) {
   const fetch = vi.fn(async () => {
     const next = steps.shift();

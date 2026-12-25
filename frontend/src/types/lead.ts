@@ -1,15 +1,10 @@
-/**
- * JSON shapes the Express API returns for leads, as the frontend receives them
- * (dates arrive as ISO strings). This app's own copy of the API contract:
- * the backend is a separate package and is never imported.
- */
 export const LEAD_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "CLOSED"] as const;
 export const LEAD_CATEGORIES = ["HOT", "WARM", "COLD"] as const;
 
 export type LeadStatusValue = (typeof LEAD_STATUSES)[number];
-export type LeadCategoryValue = (typeof LEAD_CATEGORIES)[number];
+type LeadCategoryValue = (typeof LEAD_CATEGORIES)[number];
 
-export type LeadDto = {
+type LeadDto = {
   id: string;
   name: string;
   email: string;
@@ -29,7 +24,7 @@ export type LeadDto = {
   updatedAt: string;
 };
 
-export type IntegrationLogDto = {
+type IntegrationLogDto = {
   id: string;
   leadId: string;
   provider: string;
@@ -40,14 +35,10 @@ export type IntegrationLogDto = {
   createdAt: string;
 };
 
-/** GET /api/leads/:id */
 export type LeadDetailDto = LeadDto & { integrationLogs: IntegrationLogDto[] };
 
-/** GET /api/leads */
 export type LeadPageDto = { items: LeadDto[]; page: number; pageSize: number; total: number; totalPages: number };
 
-/** GET /api/leads/stats */
 export type LeadStatsDto = { total: number; hot: number; warm: number; cold: number; unscored: number };
 
-/** GET /api/notifications/status */
 export type NotificationStatusDto = { slack: { configured: boolean } };

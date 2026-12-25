@@ -10,7 +10,6 @@ const lead = {
   message: "We need 50 seats next month.",
 };
 
-/** The error details the API would send, or null if the input is accepted. */
 function problems(parse: () => unknown) {
   try {
     parse();

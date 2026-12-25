@@ -1,6 +1,4 @@
-// Fails if server-only code reached the browser bundle. Run after `npm run build`.
-// Looks in .next/static (everything the browser downloads) for markers of Prisma,
-// the Anthropic SDK, the Slack client and server-side secret names.
+// Run after `npm run build`: fails if server code or secret names are in the browser files.
 import fs from "node:fs";
 import path from "node:path";
 

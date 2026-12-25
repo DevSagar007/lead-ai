@@ -7,7 +7,7 @@ import type { NotificationStatus, NotifyOutcome, NotifyResult, SlackDeps } from 
 
 const PROVIDER = "slack";
 
-export function slackConfigured(): boolean {
+function slackConfigured(): boolean {
   return Boolean(env.SLACK_BOT_TOKEN && env.SLACK_CHANNEL_ID);
 }
 
@@ -15,17 +15,12 @@ export function getNotificationStatus(): NotificationStatus {
   return { slack: { configured: slackConfigured() } };
 }
 
-/**
- * Posts a HOT lead to the sales Slack channel, at most once per lead.
- * Every real attempt is recorded in IntegrationLog so failures are visible
- * on the lead page and can be retried. Never throws for Slack failures.
- */
 export async function notifyHotLead(id: string, deps?: SlackDeps): Promise<NotifyOutcome> {
   const lead = await notificationRepository.findLead(id);
   if (!lead) throw new AppError("NOT_FOUND", "Lead not found");
   if (lead.category !== "HOT") return { status: "SKIPPED", reason: "NOT_HOT" };
 
-  // Idempotency: re-analysis or a retry click must not ping the channel twice.
+  // Never post the same lead twice.
   if (await notificationRepository.hasSuccessfulDelivery(id, PROVIDER)) {
     return { status: "SKIPPED", reason: "ALREADY_SENT" };
   }
@@ -57,7 +52,6 @@ export async function notifyHotLead(id: string, deps?: SlackDeps): Promise<Notif
     : { status: "FAILED", error: result.error ?? "UNKNOWN", attempts: result.attempts };
 }
 
-/** For background use after analysis: logs instead of throwing. */
 export async function notifyHotLeadSafely(id: string): Promise<void> {
   try {
     await notifyHotLead(id);

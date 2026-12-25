@@ -1,11 +1,4 @@
-/**
- * Small validation helpers for data that crosses a boundary: request bodies, query strings,
- * environment variables, AI output and Slack responses. No dependencies.
- *
- * A `Field` checks one value and returns it cleaned, or one error message.
- * `validateObject` runs a field per key and collects every problem, in field order.
- */
-export type Issue = { path: string; message: string };
+type Issue = { path: string; message: string };
 export type Field<T> = (value: unknown) => { ok: true; value: T } | { ok: false; message: string };
 export type Validated<T> = { ok: true; value: T } | { ok: false; issues: Issue[] };
 
@@ -22,7 +15,6 @@ function typeName(value: unknown): string {
   return typeof value;
 }
 
-/** A string. Limits apply after trimming. */
 export function text(rules: { trim?: boolean; min?: number; minMessage?: string; max?: number } = {}): Field<string> {
   const { trim = true, min = 0, minMessage, max = Infinity } = rules;
   return (value) => {
@@ -37,7 +29,6 @@ export function text(rules: { trim?: boolean; min?: number; minMessage?: string;
 export const boolean: Field<boolean> = (value) =>
   typeof value === "boolean" ? valid(value) : wrongType("boolean", value);
 
-/** A finite number within limits. NaN and Infinity are refused. */
 export function number(rules: { min: number; max: number }): Field<number> {
   return (value) => {
     if (typeof value !== "number" || Number.isNaN(value)) return wrongType("number", value);
@@ -48,7 +39,6 @@ export function number(rules: { min: number; max: number }): Field<number> {
   };
 }
 
-/** A whole number written as text ("2"), as query strings and environment variables send it. */
 export function integerText(rules: { min: number; max?: number }): Field<number> {
   const inRange = number({ min: rules.min, max: rules.max ?? Infinity });
   return (value) => {
@@ -62,7 +52,6 @@ export function integerText(rules: { min: number; max?: number }): Field<number>
   };
 }
 
-/** One of a fixed list of strings, exactly as written. */
 export function oneOf<const T extends string>(options: readonly T[]): Field<T> {
   return (value) => {
     const match = options.find((option) => option === value);
@@ -72,20 +61,14 @@ export function oneOf<const T extends string>(options: readonly T[]): Field<T> {
   };
 }
 
-/** The key may be missing. */
 export function optional<T>(field: Field<T>): Field<T | undefined> {
   return (value) => (value === undefined ? valid(undefined) : field(value));
 }
 
-/** The key may be missing; `fallback` is used then. */
 export function withDefault<T>(field: Field<T>, fallback: T): Field<T> {
   return (value) => (value === undefined ? valid(fallback) : field(value));
 }
 
-/**
- * Checks an object key by key. Only keys listed in `fields` reach the result, so extra data
- * never gets through; with `unknownKeys: "reject"` an extra key is also an error.
- */
 export function validateObject<T extends object>(
   input: unknown,
   fields: { [K in keyof T]-?: Field<T[K]> },
@@ -101,7 +84,7 @@ export function validateObject<T extends object>(
   for (const key of Object.keys(fields) as (keyof T & string)[]) {
     const checked = fields[key](source[key]);
     if (!checked.ok) issues.push({ path: key, message: checked.message });
-    // A missing optional key stays missing: an update must not touch fields that were not sent.
+    // A field that was not sent stays absent, so an update doesn't touch it.
     else if (checked.value !== undefined || key in source) result[key] = checked.value;
   }
 

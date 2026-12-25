@@ -1,14 +1,6 @@
 import { analyzeLead, type AnalyzeOutcome } from "@/modules/analysis";
 import { notifyHotLeadSafely } from "@/modules/notifications";
 
-/**
- * Cross-module flow: analyse a lead with AI and, if it comes out HOT, notify sales.
- *
- * Lives outside the modules so analysis and notifications don't depend on each other:
- * workflows → modules → shared, never the other way round.
- *
- * Throws NOT_FOUND for a missing lead (like analyzeLead). Slack failures never throw.
- */
 export async function enrichLead(id: string): Promise<AnalyzeOutcome> {
   const outcome = await analyzeLead(id);
   if (outcome.status === "COMPLETED" && outcome.category === "HOT") {
@@ -17,7 +9,6 @@ export async function enrichLead(id: string): Promise<AnalyzeOutcome> {
   return outcome;
 }
 
-/** Fire-and-forget version for background runs: logs instead of throwing. */
 export async function enrichLeadInBackground(id: string): Promise<void> {
   try {
     await enrichLead(id);

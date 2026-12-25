@@ -26,9 +26,8 @@ Go through each item, fix or note it in README "Known limitations".
 
 ## PII
 - [ ] Only needed fields sent to AI and Slack (data minimization)
-- [ ] Mention: no auth on the app is a known limitation; production would add login + roles
+- [ ] Mention: the optional Basic login is a known limitation; production would add accounts + roles
 
 ## Nice-to-have (mention if not done)
-- Rate limiting on POST /api/leads
-- Basic auth / NextAuth for the dashboard
+- Rate limiting shared between instances (Redis)
 - Encryption at rest for production DB

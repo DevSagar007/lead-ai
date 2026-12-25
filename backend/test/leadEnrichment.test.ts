@@ -1,7 +1,3 @@
-/**
- * The analyse → notify-if-HOT flow used to live inside analysisService. It now lives in
- * workflows/lead-enrichment.ts; these tests pin that the behaviour didn't change.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { analyzeLead, notifyHotLeadSafely } = vi.hoisted(() => ({

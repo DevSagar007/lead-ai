@@ -5,8 +5,6 @@ import { leadRepository } from "./lead.repository";
 import type { LeadCreateInput, LeadListQuery, LeadUpdateInput } from "./lead.validation";
 import type { LeadPage, LeadStats } from "./lead.types";
 
-/** Business logic for leads: duplicate emails, the status pipeline, what counts as a content change. */
-
 const duplicateEmail = () =>
   new AppError("CONFLICT", "A lead with this email already exists", { field: "email" });
 const notFound = () => new AppError("NOT_FOUND", "Lead not found");
@@ -49,7 +47,6 @@ export async function updateLead(id: string, input: LeadUpdateInput) {
     );
   }
 
-  // A new message means the old AI analysis no longer describes this lead.
   const messageChanged = input.message !== undefined && input.message !== current.message;
 
   try {
@@ -74,7 +71,6 @@ export async function deleteLead(id: string): Promise<void> {
   }
 }
 
-/** Counts for the dashboard cards: all leads and how many the AI put in each category. */
 export async function getLeadStats(): Promise<LeadStats> {
   const { total, hot, warm, cold } = await leadRepository.countByCategory();
   return { total, hot, warm, cold, unscored: total - hot - warm - cold };

@@ -3,8 +3,6 @@ import { prisma } from "@/shared/db/prisma";
 import { BackgroundTasks } from "@/shared/utils/background-tasks";
 import { createApp } from "@/app";
 
-/** Process entry point: start listening, and shut down gracefully on SIGINT/SIGTERM. */
-
 const SHUTDOWN_GRACE_MS = 10_000;
 
 const background = new BackgroundTasks();
@@ -19,8 +17,6 @@ async function shutdown(signal: string) {
   if (stopping) return;
   stopping = true;
   console.log(`[api] ${signal}: closing`);
-  // Stop taking new requests, let in-flight ones finish, then give background
-  // AI/Slack work a short grace period before exiting.
   server.close();
   const left = await background.drain(SHUTDOWN_GRACE_MS);
   if (left > 0) console.warn(`[api] ${left} background task(s) still running at exit; their leads stay PENDING`);

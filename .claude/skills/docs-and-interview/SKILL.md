@@ -9,14 +9,7 @@ description: Write the README, DECISIONS.md and AI-usage notes for submission, a
 1. **Overview** — 3 lines: what it does, screenshot/GIF
 2. **Tech stack** — with one-line "why" each
 3. **Quick start**
-   ```bash
-   git clone … && cd lead-ai
-   cp .env.example .env      # fill keys
-   npm install
-   npx prisma migrate dev && npx prisma db seed
-   npm run dev               # http://localhost:3000
-   npm test
-   ```
+   Both apps, as in the current README
 4. **Environment variables** — table: name, required?, description, example
 5. **Architecture** — small diagram (route → service → db / ai / integration)
 6. **AI implementation** — flow, output schema, rubric, retries, fallback, prompt-injection handling
@@ -24,11 +17,11 @@ description: Write the README, DECISIONS.md and AI-usage notes for submission, a
 8. **API reference** — endpoints table + one curl example
 9. **Key decisions & tradeoffs** — link to `docs/DECISIONS.md`
 10. **AI tools used** — honest: which tool (Claude Code, etc.), what for (scaffolding, tests, review), what you changed/verified yourself
-11. **Known limitations & next steps** — no auth, sync analysis (would use a queue), SQLite, etc.
+11. **Known limitations & next steps** — Basic login only, in-memory background work (would use a queue), SQLite, etc.
 
 ## docs/DECISIONS.md — short ADR style
 For each: Decision · Alternatives · Why · Tradeoff. Cover: stack, SQLite vs Postgres,
-AI fields on Lead table, sync vs queue for analysis, Slack vs other integrations, own validation helpers instead of Zod.
+AI fields on Lead table, after-response vs queue for analysis, Slack vs other integrations, own validation helpers instead of Zod.
 
 ## Interview prep — be able to answer
 - Walk me through what happens when a lead is created (trace the code)

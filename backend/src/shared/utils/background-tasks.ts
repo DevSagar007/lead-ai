@@ -1,10 +1,4 @@
-/**
- * Runs work after the HTTP response is sent (the Express version of Next.js `after()`),
- * and remembers what is still running so a graceful shutdown can wait for it.
- *
- * This is NOT a queue: tasks live in memory. If the process crashes or is killed hard,
- * running tasks are lost (an analysis then stays PENDING until someone clicks Re-analyze).
- */
+// In memory, not a queue: a crash loses running tasks (the lead stays PENDING).
 export class BackgroundTasks {
   private running = new Set<Promise<void>>();
 
@@ -23,7 +17,6 @@ export class BackgroundTasks {
     return this.running.size;
   }
 
-  /** Waits for running tasks, up to timeoutMs. Returns how many were still running at the deadline. */
   async drain(timeoutMs: number): Promise<number> {
     let timer: NodeJS.Timeout | undefined;
     const deadline = new Promise<void>((resolve) => (timer = setTimeout(resolve, timeoutMs)));

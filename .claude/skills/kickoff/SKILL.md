@@ -8,24 +8,8 @@ description: Start or resume the AI lead management assessment. Use at the begin
 Work phase by phase. Do not start a phase until the previous one runs end-to-end.
 A working thin slice beats a half-built big system.
 
-## Phase 0 — Setup (≈2h)
-1. `npx create-next-app@latest lead-ai --ts --app --eslint --src-dir`
-2. Install: `prisma @prisma/client @anthropic-ai/sdk` and dev `vitest`
-3. `git init`, `.gitignore` includes `.env`, `*.db`
-4. Create `.env.example`: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID`
-5. Folder layout:
-   ```
-   src/
-     app/                 # UI pages + api/ route handlers (thin)
-     server/
-       shared/            # db, env, errors, http helpers, security guards
-       modules/           # one folder per feature: leads, analysis, notifications
-                          #   index.ts (public API), types, validation, service
-       workflows/         # flows that span modules (analyse → notify)
-   prisma/schema.prisma
-   docs/DECISIONS.md
-   ```
-6. First commit.
+## Phase 0 — Setup
+Done: `backend/` (Express, Prisma) and `frontend/` (Next.js). Layout and commands are in the README.
 
 ## Phase 1 — Lead CRUD (≈6h) → run `/lead-crud`
 Done when: create/list/view/update/delete + status change work from UI and curl.
@@ -45,7 +29,7 @@ Leave the remaining time as buffer. Deploy (Vercel + hosted Postgres, or just cl
 
 ## Definition of done (submission checklist)
 - [ ] Repo public/accessible, no secrets in history (`git log -p | grep -i key`)
-- [ ] `npm install && npx prisma migrate dev && npm run dev` works from a clean clone
+- [ ] README quick start works for both apps from a clean clone
 - [ ] README: setup, env vars, architecture, decisions, AI tools used, known limitations
 - [ ] Works without Slack token (integration disabled gracefully) — reviewer may not have one
 - [ ] Demo video or live link (optional, strong plus)

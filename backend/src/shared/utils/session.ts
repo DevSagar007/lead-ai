@@ -1,13 +1,7 @@
 import { createHmac } from "node:crypto";
 import { safeEqual } from "./basic-auth";
 
-/**
- * Login cookie for browser calls. The frontend is another origin, and browsers don't send a
- * page's Basic login to other origins, so after a valid Basic login the API issues this instead.
- *
- * Stateless: "<expiry ms>.<HMAC of expiry>", keyed by the login itself, so nothing is stored
- * and changing the password invalidates every cookie.
- */
+// Stateless cookie "<expiry>.<HMAC>", keyed by the login: changing the password revokes it.
 export type Credentials = { user: string; password: string };
 
 export const SESSION_COOKIE = "lead_session";
@@ -27,7 +21,6 @@ export function isValidSession(token: string | undefined, credentials: Credentia
   return safeEqual(signature, sign(expires, credentials)) && Number(expires) > now;
 }
 
-/** Value of one cookie in a Cookie header. */
 export function readCookie(header: string | undefined, name: string): string | undefined {
   const pair = header?.split(";").map((p) => p.trim()).find((p) => p.startsWith(`${name}=`));
   return pair?.slice(name.length + 1);

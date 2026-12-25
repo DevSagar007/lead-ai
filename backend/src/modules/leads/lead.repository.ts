@@ -2,8 +2,6 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/shared/db/prisma";
 import type { LeadCreateInput, LeadListQuery } from "./lead.validation";
 
-/** Data access for leads. No business rules here: only queries. */
-
 function whereFor(query: LeadListQuery): Prisma.LeadWhereInput {
   return {
     status: query.status,
@@ -30,7 +28,6 @@ export const leadRepository = {
     const [items, total] = await prisma.$transaction([
       prisma.lead.findMany({
         where,
-        // Hottest first, then newest. Rank is denormalised so this stays a DB sort.
         orderBy: [{ categoryRank: "desc" }, { createdAt: "desc" }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,

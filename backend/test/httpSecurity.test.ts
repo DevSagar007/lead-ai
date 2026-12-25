@@ -1,8 +1,3 @@
-/**
- * The security middleware over real HTTP: login, CORS, same-origin check on writes,
- * rate limits, security headers and safe 500s.
- * No database needed: every request here is stopped before (or fails inside) a handler.
- */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startApi } from "./helpers/http";
 
@@ -65,7 +60,7 @@ describe("login check for the frontend (GET /api/auth/check)", () => {
     expect(res.headers.getSetCookie()[0]).toMatch(/HttpOnly.*SameSite=Strict/);
     expect(res.headers.getSetCookie()[0]).not.toContain("s3cret");
     const cookie = cookieFrom(res)!;
-    expect((await api.request("/api/leads?status=WON", { headers: { cookie } })).status).toBe(400); // past the login
+    expect((await api.request("/api/leads?status=WON", { headers: { cookie } })).status).toBe(400);
     expect((await api.request("/api/leads?status=WON", { headers: { cookie: cookie + "0" } })).status).toBe(401);
   });
 
@@ -129,7 +124,6 @@ describe("same-origin check on writes (CSRF)", () => {
 
   it("allows the frontend origin, the API's own origin and requests without Origin", async () => {
     api = await startApi({ auth: null, allowedOrigins: [FRONTEND] });
-    // Each passes the check and then fails as a missing lead: 404, not 403.
     for (const origin of [FRONTEND, api.url, undefined]) {
       const res = await api.request("/api/leads/x", { method: "DELETE", headers: origin ? { origin } : {} });
       expect(res.status, String(origin)).toBe(404);
@@ -154,18 +148,17 @@ describe("rate limits", () => {
     api = await startApi({ auth: null, trustProxy: 1 });
     const post = (ip: string) =>
       api!.request("/api/leads", { method: "POST", body: "{oops", headers: { "x-forwarded-for": ip } });
-    for (let i = 0; i < 20; i++) expect((await post("1.1.1.1")).status).toBe(400); // reaches the handler
+    for (let i = 0; i < 20; i++) expect((await post("1.1.1.1")).status).toBe(400);
     const limited = await post("1.1.1.1");
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     expect(await limited.json()).toEqual({ error: { code: "RATE_LIMITED", message: "Too many requests — try again shortly" } });
-    expect((await post("2.2.2.2")).status).toBe(400); // other IPs are not affected
+    expect((await post("2.2.2.2")).status).toBe(400);
   });
 
   it("allows 10 analyze/notify calls a minute per IP, shared between the two", async () => {
     api = await startApi({ auth: null, trustProxy: 1 });
     const post = (path: string) => api!.request(path, { method: "POST", headers: { "x-forwarded-for": "3.3.3.3" } });
-    // These fail validation as unknown leads (404) but still count.
     for (let i = 0; i < 5; i++) expect((await post("/api/leads/x/analyze")).status).not.toBe(429);
     for (let i = 0; i < 5; i++) expect((await post("/api/leads/x/notify")).status).not.toBe(429);
     expect((await post("/api/leads/x/analyze")).status).toBe(429);

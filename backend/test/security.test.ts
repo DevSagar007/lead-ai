@@ -61,9 +61,9 @@ describe("RateLimiter", () => {
     expect(rl.check("ip")).toBeNull();
     t = 15_000;
     expect(rl.check("ip")).toBe(45);
-    expect(rl.check("other-ip")).toBeNull(); // keys are independent
+    expect(rl.check("other-ip")).toBeNull();
     t = 60_000;
-    expect(rl.check("ip")).toBeNull(); // new window
+    expect(rl.check("ip")).toBeNull();
   });
 });
 
@@ -114,7 +114,7 @@ describe("BackgroundTasks", () => {
 
   it("drain stops waiting at the deadline and reports what is still running", async () => {
     const tasks = new BackgroundTasks();
-    tasks.run(() => new Promise(() => {})); // never settles
+    tasks.run(() => new Promise(() => {}));
     expect(await tasks.drain(20)).toBe(1);
   });
 });

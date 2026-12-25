@@ -1,7 +1,3 @@
-/**
- * The extra AI fields kept in `aiRaw` (our own JSON, written after validation).
- * Read defensively anyway: anything unexpected gives null.
- */
 export function parseAiRaw(aiRaw: string | null): { reasoning: string | null; confidence: number | null } | null {
   if (!aiRaw) return null;
   try {

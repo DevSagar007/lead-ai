@@ -23,7 +23,7 @@ Rules:
 - reasoning: a short explanation of which signals led to the category, under 600 characters.
 - confidence: a number from 0 to 1 for how sure you are of the category.`;
 
-/** Stops customer text from closing our delimiter and smuggling in its own "instructions". */
+// Customer text must not be able to close our <lead> tag.
 function neutralise(text: string): string {
   return text.replace(/<\/?\s*lead(_\w+)?\s*>/gi, "[removed tag]");
 }

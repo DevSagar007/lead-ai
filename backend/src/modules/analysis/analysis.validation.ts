@@ -9,10 +9,7 @@ export type LeadAnalysis = {
   confidence: number;
 };
 
-/**
- * JSON schema we ask the model to follow. Free of length and range limits because structured
- * outputs support only some keywords; validateLeadAnalysis enforces those afterwards.
- */
+// No length or range limits: structured outputs don't support them. validateLeadAnalysis checks those.
 export const AI_OUTPUT_SCHEMA = {
   type: "object",
   properties: {
@@ -26,7 +23,6 @@ export const AI_OUTPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** What we accept and store. Never trust the model's output shape or sizes blindly. */
 export function validateLeadAnalysis(output: unknown): Validated<LeadAnalysis> {
   return validateObject<LeadAnalysis>(
     output,

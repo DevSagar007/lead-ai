@@ -22,17 +22,15 @@ type Props = {
 };
 
 const POLL_MS = 2000;
-const MAX_POLLS = 20; // ~40s, longer than the AI timeout
+const MAX_POLLS = 20;
 
 export function AnalysisPanel(props: Props) {
   const router = useRouter();
   const { busy, error, run } = useApiAction();
 
-  // Analysis runs in the background after create/edit: refresh until it lands.
   const { exhausted } = useRefreshWhile(props.status === "PENDING", { intervalMs: POLL_MS, maxPolls: MAX_POLLS });
 
   async function reanalyze() {
-    // Refresh on success and on API errors (the failure is stored on the lead), not on network errors.
     if (await run(`/api/leads/${props.leadId}/analyze`, { method: "POST" })) router.refresh();
   }
 

@@ -20,7 +20,6 @@ export function LeadActions({ lead }: Props) {
   const [editing, setEditing] = useState(false);
   const { busy, error, run } = useApiAction();
 
-  // Same rule the server enforces — the UI only offers valid moves.
   const allowed = LEAD_STATUSES.filter((s) => canTransition(lead.status, s));
 
   async function call(method: "PATCH" | "DELETE", body?: unknown) {

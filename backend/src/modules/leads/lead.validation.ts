@@ -21,7 +21,6 @@ export type LeadCreateInput = {
   message: string;
 };
 
-/** Only the fields that were sent. */
 export type LeadUpdateInput = Partial<LeadCreateInput> & { status?: LeadStatusValue };
 
 export type LeadListQuery = {
@@ -33,8 +32,6 @@ export type LeadListQuery = {
 };
 
 const PHONE_RE = /^\+?[0-9\s\-().]{7,20}$/;
-// Practical, not RFC-complete: no leading, trailing or double dots before the @, a dotted domain,
-// and a top-level domain of 2+ letters.
 const EMAIL_RE =
   /^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 
@@ -44,7 +41,6 @@ const email: Field<string> = (value) => {
   return EMAIL_RE.test(checked.value) ? checked : invalid("Invalid email address");
 };
 
-/** Empty optional fields from HTML forms arrive as "": store them, null and missing alike as null. */
 const optionalText =
   (max: number): Field<string | null> =>
   (value) => {
@@ -84,18 +80,15 @@ const listQueryFields = {
   pageSize: withDefault(integerText({ min: 1, max: 100 }), 20),
 };
 
-/** The value, or the API's 400 error with one entry per problem. */
 function orThrow<T>(result: Validated<T>): T {
   if (!result.ok) throw new AppError("VALIDATION_ERROR", "Invalid input", result.issues);
   return result.value;
 }
 
-/** POST body. Unknown keys are refused, so a client can't set status or the AI fields. */
 export function parseLeadCreate(body: unknown): LeadCreateInput {
   return orThrow(validateObject<LeadCreateInput>(body, createFields, { unknownKeys: "reject" }));
 }
 
-/** PATCH body: same rules, every field optional, at least one required. */
 export function parseLeadUpdate(body: unknown): LeadUpdateInput {
   const input = orThrow(validateObject<LeadUpdateInput>(body, updateFields, { unknownKeys: "reject" }));
   if (Object.keys(input).length === 0) {
@@ -104,7 +97,6 @@ export function parseLeadUpdate(body: unknown): LeadUpdateInput {
   return input;
 }
 
-/** Query string of GET /api/leads. Unknown parameters are ignored. */
 export function parseLeadListQuery(query: unknown): LeadListQuery {
   return orThrow(validateObject<LeadListQuery>(query, listQueryFields, { unknownKeys: "ignore" }));
 }

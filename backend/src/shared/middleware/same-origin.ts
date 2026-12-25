@@ -3,7 +3,6 @@ import { isAllowedOrigin } from "@/shared/utils/request";
 
 const MUTATING = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
-/** CSRF: refuse cross-site writes. Reads are not checked (same as before). */
 export function sameOrigin(allowedOrigins: string[]): RequestHandler {
   return (req, res, next) => {
     if (!MUTATING.has(req.method)) return next();

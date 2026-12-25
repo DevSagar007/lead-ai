@@ -1,11 +1,3 @@
-/**
- * Guards the architecture by reading import statements.
- *
- * Layering: server.ts → app.ts → workflows → modules → integrations → shared / config
- * Inside a module: routes → controller → service → repository (only repositories touch Prisma).
- * Modules use each other only through public files (index.ts, <name>.types.ts) and the
- * module graph must stay acyclic. A failing test here means a new import crossed a boundary.
- */
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,10 +7,8 @@ const SRC = path.join(ROOT, "src");
 const MODULES = ["leads", "analysis", "notifications"] as const;
 type Module = (typeof MODULES)[number];
 
-/** Prefix of each module's files (lead.routes.ts, analysis.service.ts, notification.types.ts…). */
 const PREFIX: Record<Module, string> = { leads: "lead", analysis: "analysis", notifications: "notification" };
 
-/** Allowed module → module dependencies. Anything else is a boundary violation. */
 const ALLOWED_MODULE_DEPS: Record<Module, Module[]> = {
   leads: [],
   analysis: ["leads"],
@@ -36,7 +26,6 @@ function walkAll(dir: string): string[] {
 
 const IMPORT_RE = /(?:import|export)\s[^;]*?from\s+["']([^"']+)["']|import\s+["']([^"']+)["']/g;
 
-/** Resolve an import to an "@/..." style path (no extension) so rules can match on it. */
 function normalise(spec: string, fromFile: string): string {
   if (spec.startsWith(".")) {
     const abs = path.resolve(path.dirname(fromFile), spec);
@@ -62,11 +51,9 @@ function moduleOf(p: string): { name: Module; file: string } | null {
   return m ? { name: m[1] as Module, file: m[2] ?? "" } : null;
 }
 
-/** What other code may import from a module: its index or its types file. */
 const isPublic = (dep: { name: Module; file: string }) =>
   dep.file === "" || dep.file === "index" || dep.file === `${PREFIX[dep.name]}.types`;
 
-/** The role of a file inside a module, from its name: lead.service.ts → "service". */
 const roleOf = (file: string) => /\.(routes|controller|service|repository|types|validation)\.ts$/.exec(file)?.[1];
 
 const read = (file: string) => fs.readFileSync(path.join(SRC, file), "utf8");
@@ -140,7 +127,6 @@ describe("API modules", () => {
     const client = (i: string) => i === "@/shared/db/prisma";
     const allowed = (f: SourceFile) => roleOf(f.file) === "repository" || f.file === "server.ts";
     expect(violations(files.filter((f) => !allowed(f)), client)).toEqual([]);
-    // Elsewhere only Prisma's generated types and error helpers, never queries.
     const prismaPkg = files.filter(
       (f) => !["repository", "types"].includes(roleOf(f.file) ?? "") && !f.file.startsWith("shared/db/"),
     );

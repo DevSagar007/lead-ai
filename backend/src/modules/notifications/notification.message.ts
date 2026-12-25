@@ -1,13 +1,13 @@
 import { escapeSlack } from "@/integrations/slack/slack.client";
 import type { HotLeadMessage } from "./notification.types";
 
-/** Builds the message. Phone and email are left out on purpose: keep PII where it's needed. */
+// Email and phone are left out on purpose.
 export function buildHotLeadPayload(channel: string, lead: HotLeadMessage) {
   const who = escapeSlack(lead.company ? `${lead.name} (${lead.company})` : lead.name);
   const text = `🔥 New ${lead.category} lead: ${who}`;
   return {
     channel,
-    text, // fallback for notifications
+    text,
     blocks: [
       { type: "section", text: { type: "mrkdwn", text: `*${text}*` } },
       {

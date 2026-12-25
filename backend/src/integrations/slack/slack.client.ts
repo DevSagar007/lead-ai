@@ -1,35 +1,25 @@
 import { boolean, optional, text, validateObject, type Validated } from "@/shared/validation/validate";
 
-export type SlackConfig = { token?: string; channel?: string };
+type SlackConfig = { token?: string; channel?: string };
 
-/** Result of one Slack delivery (after retries). */
 export type SlackResult = {
   success: boolean;
-  /** Slack's own error code or our label (NOT_CONFIGURED, TIMEOUT, NETWORK_ERROR…). */
   error?: string;
   statusCode?: number;
   attempts: number;
 };
 
-/** Injected I/O so tests can fake the network and the clock. */
 export type SlackDeps = {
   fetch: typeof fetch;
   sleep: (ms: number) => Promise<void>;
 };
 
-/**
- * Slack integration: the Web API's chat.postMessage, with retries. Knows nothing about leads.
- * Auth: bot token (xoxb-…) as a Bearer header — never logged, never sent to the browser.
- */
-
 const POST_MESSAGE_URL = "https://slack.com/api/chat.postMessage";
 const TIMEOUT_MS = 5_000;
 const MAX_ATTEMPTS = 3;
-const MAX_RETRY_AFTER_S = 30; // don't let a huge Retry-After hang a request
+const MAX_RETRY_AFTER_S = 30;
 
-// Slack `ok: false` codes that are transient on Slack's side and worth retrying.
-// Everything else (invalid_auth, channel_not_found, not_in_channel, missing_scope…)
-// is a configuration problem: retrying can't fix it.
+// Transient Slack errors. Anything else is a configuration problem that a retry can't fix.
 const RETRYABLE_SLACK_ERRORS = new Set([
   "internal_error",
   "fatal_error",
@@ -38,10 +28,10 @@ const RETRYABLE_SLACK_ERRORS = new Set([
   "ratelimited",
 ]);
 
-// Slack returns HTTP 200 even for failures, with { ok: false, error }. Validate the shape.
+// Slack answers HTTP 200 even for failures, with { ok: false, error }.
 type SlackResponse = { ok: boolean; error?: string; ts?: string };
 
-export function validateSlackResponse(body: unknown): Validated<SlackResponse> {
+function validateSlackResponse(body: unknown): Validated<SlackResponse> {
   const anyText = optional(text({ trim: false }));
   return validateObject<SlackResponse>(body, { ok: boolean, error: anyText, ts: anyText }, { unknownKeys: "ignore" });
 }
@@ -51,10 +41,7 @@ const defaultDeps: SlackDeps = {
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 };
 
-/**
- * Slack mrkdwn treats <…> as links/mentions (e.g. <!channel>), so customer text must be
- * escaped or a lead could ping the whole channel or inject a fake link.
- */
+// Slack turns <…> into mentions and links, so customer text must be escaped.
 export function escapeSlack(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -85,7 +72,6 @@ export async function postSlackMessage(
         signal: controller.signal,
       });
     } catch (err) {
-      // Network failure or our timeout: transient, back off and retry.
       const timedOut = err instanceof Error && err.name === "AbortError";
       last = { success: false, error: timedOut ? "TIMEOUT" : "NETWORK_ERROR", attempts: attempt };
       if (attempt < MAX_ATTEMPTS) await deps.sleep(backoffMs(attempt));
@@ -108,7 +94,7 @@ export async function postSlackMessage(
 
     const body = validateSlackResponse(await res.json().catch(() => null));
     if (!body.ok) {
-      // Unexpected body: don't retry blindly — a repost could duplicate the message.
+      // Don't retry: the message may already be posted.
       return { success: false, error: "INVALID_RESPONSE", statusCode: res.status, attempts: attempt };
     }
     if (body.value.ok) {
@@ -125,7 +111,7 @@ export async function postSlackMessage(
 }
 
 function backoffMs(attempt: number): number {
-  return 500 * 2 ** (attempt - 1); // 500ms, 1s, 2s
+  return 500 * 2 ** (attempt - 1);
 }
 
 function retryAfterMs(header: string | null, attempt: number): number {

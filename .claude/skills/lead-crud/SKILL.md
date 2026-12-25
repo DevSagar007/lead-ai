@@ -5,47 +5,8 @@ description: Build or change the lead data model, REST API, validation and statu
 
 # Lead CRUD
 
-## Prisma schema
-```prisma
-enum LeadStatus { NEW CONTACTED QUALIFIED CLOSED }
-enum LeadCategory { HOT WARM COLD }
-enum AnalysisStatus { PENDING COMPLETED FAILED }
-
-model Lead {
-  id             String         @id @default(cuid())
-  name           String
-  email          String         @unique
-  phone          String?
-  company        String?
-  message        String
-  status         LeadStatus     @default(NEW)
-  category       LeadCategory?            // from AI
-  aiSummary      String?
-  aiNextAction   String?
-  aiRaw          String?                  // validated JSON, for audit
-  analysisStatus AnalysisStatus @default(PENDING)
-  analysisError  String?
-  analyzedAt     DateTime?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  integrationLogs IntegrationLog[]
-  @@index([status])
-  @@index([category])
-}
-
-model IntegrationLog {
-  id         String   @id @default(cuid())
-  leadId     String
-  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  provider   String   // "slack"
-  success    Boolean
-  statusCode Int?
-  error      String?
-  attempts   Int
-  createdAt  DateTime @default(now())
-}
-```
-Explain in DECISIONS.md: why AI fields live on Lead (1:1, simple) vs separate table (history). Either is defensible — know the tradeoff.
+## Data model
+`backend/prisma/schema.prisma`. AI fields live on `Lead`: one current analysis per lead (see DECISIONS.md).
 
 ## API
 | Method | Path | Notes |
@@ -57,7 +18,7 @@ Explain in DECISIONS.md: why AI fields live on Lead (1:1, simple) vs separate ta
 | DELETE | /api/leads/:id | 204 |
 | POST | /api/leads/:id/analyze | manual re-run of AI |
 
-Route handlers stay thin: parse → call service → map result. Logic lives in `server/modules/leads/service.ts`.
+Controllers stay thin: parse → call service → map result. Logic lives in `backend/src/modules/leads/lead.service.ts`.
 
 ## Validation (`lead.validation.ts`, helpers in `backend/src/shared/validation/validate.ts`)
 - name 1–100, trimmed; email valid + lowercased; phone optional, E.164-ish regex; company ≤100; message 1–2000

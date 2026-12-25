@@ -29,7 +29,6 @@ const navGroups: { label: string; items: NavItem[] }[] = [
         title: "All leads",
         url: "/",
         icon: LayoutList,
-        // Lead detail pages belong to "All leads".
         match: (p) => p === "/" || (p.startsWith("/leads/") && p !== "/leads/new"),
       },
       { title: "New lead", url: "/leads/new", icon: Plus },
@@ -44,7 +43,6 @@ const navGroups: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-/** The nav links; `pathname` null = nothing highlighted (used while the URL is not known yet). */
 function NavGroups({ pathname }: { pathname: string | null }) {
   return navGroups.map((group) => (
     <SidebarGroup key={group.label}>
@@ -93,8 +91,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {/* With cacheComponents, usePathname suspends on dynamic routes (/leads/[id]) during
-            prerendering, so only the part that highlights the active link waits for the URL. */}
+        {/* usePathname suspends on /leads/[id] during prerendering */}
         <Suspense fallback={<NavGroups pathname={null} />}>
           <ActiveNavGroups />
         </Suspense>

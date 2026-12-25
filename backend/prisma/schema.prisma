@@ -35,8 +35,7 @@ model Lead {
   message        String
   status         LeadStatus     @default(NEW)
   category       LeadCategory?
-  // HOT=3, WARM=2, COLD=1, unscored=0. Enums sort alphabetically in SQL, so we keep an
-  // explicit rank to list hottest leads first while still paginating in the database.
+  // HOT=3, WARM=2, COLD=1, unscored=0: enums sort alphabetically in SQL.
   categoryRank   Int            @default(0)
   aiSummary      String?
   aiNextAction   String?

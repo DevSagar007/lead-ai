@@ -1,13 +1,7 @@
 import { prisma } from "@/shared/db/prisma";
 import type { LeadAnalysis } from "./analysis.validation";
 
-/** Data access for the AI columns of a lead. */
-
-/**
- * Writes only if the lead still has the message we analysed. If it was edited (or deleted)
- * while the AI call was running, the result is stale and nothing is written.
- * Returns whether the row was updated.
- */
+// Matches on message too: a result for text that was edited meanwhile is dropped.
 type Guard = { id: string; message: string };
 
 export const analysisRepository = {

@@ -1,8 +1,3 @@
-/**
- * Demo data: three leads that should clearly land as HOT, WARM and COLD.
- * Idempotent (upsert by email). If ANTHROPIC_API_KEY is set, each lead is analysed too.
- *   npm run db:seed
- */
 import { PrismaClient } from "@prisma/client";
 import { analyzeLeadWithAI } from "../src/modules/analysis/analysis.analyzer";
 import { categoryRank } from "../src/modules/leads/lead.rules";

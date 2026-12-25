@@ -1,8 +1,3 @@
-/**
- * HTTP contract tests: real requests to the Express app (random port) against the test
- * database. Same expectations as the tests written for the Next.js route handlers, so the
- * move to Express is shown not to change status codes, bodies or error shapes.
- */
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/shared/db/prisma";
 import { capturedBackground, startApi } from "./helpers/http";
@@ -10,7 +5,6 @@ import { capturedBackground, startApi } from "./helpers/http";
 const background = capturedBackground();
 let api: Awaited<ReturnType<typeof startApi>>;
 
-// A fresh app per test: rate-limit counters start at zero (this file creates many leads).
 beforeEach(async () => {
   background.tasks.length = 0;
   await prisma.lead.deleteMany();
@@ -71,7 +65,7 @@ describe("POST /api/leads", () => {
     expect(body).toEqual({
       error: { code: "CONFLICT", message: "A lead with this email already exists", details: { field: "email" } },
     });
-    expect(background.tasks).toHaveLength(1); // a rejected create schedules nothing
+    expect(background.tasks).toHaveLength(1);
   });
 
   it("400 with field details on invalid input", async () => {
@@ -165,7 +159,7 @@ describe("/api/leads/:id", () => {
       message: "Cannot change status from QUALIFIED to NEW",
       details: { from: "QUALIFIED", to: "NEW" },
     });
-    expect(background.tasks).toHaveLength(1); // only the create; a status change doesn't re-analyse
+    expect(background.tasks).toHaveLength(1);
   });
 
   it("PATCH of the message resets analysis to PENDING and schedules a new one", async () => {

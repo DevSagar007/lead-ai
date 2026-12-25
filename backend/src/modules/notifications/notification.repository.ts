@@ -1,7 +1,6 @@
 import { prisma } from "@/shared/db/prisma";
 import type { NotifyResult } from "./notification.types";
 
-/** Data access for IntegrationLog, plus reading the lead it reports on. */
 export const notificationRepository = {
   findLead(id: string) {
     return prisma.lead.findUnique({ where: { id } });

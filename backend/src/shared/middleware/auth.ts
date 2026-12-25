@@ -16,10 +16,6 @@ function loginRequired(res: Response) {
     .json({ error: { code: "UNAUTHORIZED", message: "Login required" } });
 }
 
-/**
- * Optional login: the API holds customer PII. `null` credentials = no login.
- * Accepts HTTP Basic (the frontend's server, curl) or the login cookie (the browser).
- */
 export function requireLogin(credentials: Credentials | null): RequestHandler {
   return (req, res, next) => {
     if (
@@ -33,10 +29,7 @@ export function requireLogin(credentials: Credentials | null): RequestHandler {
   };
 }
 
-/**
- * GET /api/auth/check: the frontend asks this before showing a page. 401 = ask for the login;
- * 204 = fine, with a login cookie. Only Basic counts here, so a cookie can't renew itself.
- */
+// Only Basic counts here, so a login cookie can't renew itself.
 export function checkLogin(
   credentials: Credentials | null,
   cookie: { secure: boolean; domain?: string },
@@ -46,8 +39,8 @@ export function checkLogin(
       if (!checkBasicAuth(req.headers.authorization, credentials.user, credentials.password)) return loginRequired(res);
       res.cookie(SESSION_COOKIE, createSession(credentials), {
         ...cookie,
-        httpOnly: true, // not readable by scripts
-        sameSite: "strict", // not sent from other sites
+        httpOnly: true,
+        sameSite: "strict",
         maxAge: SESSION_TTL_MS,
         path: "/",
       });

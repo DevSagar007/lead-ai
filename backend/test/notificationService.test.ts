@@ -1,6 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Configure Slack for this file only (env is read once when the module loads).
 vi.hoisted(() => {
   process.env.SLACK_BOT_TOKEN = "xoxb-test";
   process.env.SLACK_CHANNEL_ID = "C123";
