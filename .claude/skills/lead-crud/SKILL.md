@@ -59,10 +59,10 @@ Explain in DECISIONS.md: why AI fields live on Lead (1:1, simple) vs separate ta
 
 Route handlers stay thin: parse → call service → map result. Logic lives in `server/modules/leads/service.ts`.
 
-## Validation (Zod)
+## Validation (`lead.validation.ts`, helpers in `backend/src/shared/validation/validate.ts`)
 - name 1–100, trimmed; email valid + lowercased; phone optional, E.164-ish regex; company ≤100; message 1–2000
-- `LeadUpdateSchema = LeadCreateSchema.partial().extend({ status })`
-- Reject unknown fields (`.strict()`)
+- `parseLeadUpdate`: same fields as `parseLeadCreate`, all optional, plus `status`
+- Reject unknown fields (`unknownKeys: "reject"`)
 
 ## Business rules (these earn "business logic" marks)
 - Status transitions: NEW→CONTACTED→QUALIFIED→CLOSED; allow →CLOSED from any; block going backwards from CLOSED (return 409). Put it in one `canTransition(from, to)` function with tests.
@@ -73,7 +73,7 @@ Route handlers stay thin: parse → call service → map result. Logic lives in 
 ```json
 { "error": { "code": "VALIDATION_ERROR", "message": "...", "details": [...] } }
 ```
-Map: ZodError→400, NotFound→404, Conflict→409, unknown→500 (log it, don't leak stack).
+Map: validation→400, NotFound→404, Conflict→409, unknown→500 (log it, don't leak stack).
 
 ## UI (keep simple)
 - `/` list table with status + category badges and filters

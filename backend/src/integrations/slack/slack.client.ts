@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { boolean, optional, text, validateObject, type Validated } from "@/shared/validation/validate";
+
 export type SlackConfig = { token?: string; channel?: string };
 
 /** Result of one Slack delivery (after retries). */
@@ -38,11 +39,12 @@ const RETRYABLE_SLACK_ERRORS = new Set([
 ]);
 
 // Slack returns HTTP 200 even for failures, with { ok: false, error }. Validate the shape.
-const SlackResponseSchema = z.object({
-  ok: z.boolean(),
-  error: z.string().optional(),
-  ts: z.string().optional(),
-});
+type SlackResponse = { ok: boolean; error?: string; ts?: string };
+
+export function validateSlackResponse(body: unknown): Validated<SlackResponse> {
+  const anyText = optional(text({ trim: false }));
+  return validateObject<SlackResponse>(body, { ok: boolean, error: anyText, ts: anyText }, { unknownKeys: "ignore" });
+}
 
 const defaultDeps: SlackDeps = {
   fetch: (...args) => fetch(...args),
@@ -104,16 +106,16 @@ export async function postSlackMessage(
       continue;
     }
 
-    const body = SlackResponseSchema.safeParse(await res.json().catch(() => null));
-    if (!body.success) {
+    const body = validateSlackResponse(await res.json().catch(() => null));
+    if (!body.ok) {
       // Unexpected body: don't retry blindly — a repost could duplicate the message.
       return { success: false, error: "INVALID_RESPONSE", statusCode: res.status, attempts: attempt };
     }
-    if (body.data.ok) {
+    if (body.value.ok) {
       return { success: true, statusCode: res.status, attempts: attempt };
     }
 
-    const code = body.data.error ?? "unknown_error";
+    const code = body.value.error ?? "unknown_error";
     last = { success: false, error: code, statusCode: res.status, attempts: attempt };
     if (!RETRYABLE_SLACK_ERRORS.has(code)) return last;
     if (attempt < MAX_ATTEMPTS) await deps.sleep(backoffMs(attempt));

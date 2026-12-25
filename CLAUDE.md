@@ -17,7 +17,7 @@ UI polish is NOT scored. Functionality + sound reasoning is.
 ## Stack (decided)
 - Two separate apps: `backend/` (Node.js + Express 5 API, port 4000) and `frontend/` (Next.js App Router, port 3000, calls the API at `NEXT_PUBLIC_API_URL`)
 - Prisma ORM + SQLite (dev, zero-setup for reviewers); Postgres-ready via `DATABASE_URL`
-- Zod for every input boundary (HTTP body, AI output, third-party responses)
+- Plain TypeScript validation (`backend/src/shared/validation/validate.ts`) for every input boundary (HTTP body and query, env, AI output, third-party responses). No Zod
 - AI: Anthropic Claude API (`@anthropic-ai/sdk`), structured JSON output
 - Integration: Slack Web API (`chat.postMessage`, Bearer bot token) — notify on Hot leads
 - Vitest for unit tests
@@ -33,7 +33,7 @@ UI polish is NOT scored. Functionality + sound reasoning is.
 ## Rules
 - Never commit `.env`. Keep each app's `.env.example` up to date. Secrets go in `backend/.env` only.
 - AI or integration failure must NEVER fail lead creation. Lead saves first; enrichment is best-effort and recorded.
-- Validate everything crossing a boundary with Zod. Never trust AI output shape.
+- Validate everything crossing a boundary with the helpers in `shared/validation`. Never trust AI output shape.
 - Small commits with clear messages — reviewers read history.
 - `backend/` and `frontend/` never import each other and share no code; the frontend uses HTTP only. An API contract
   change also needs `frontend/src/types/lead.ts`. Read `frontend/AGENTS.md` before changing Next.js code.

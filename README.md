@@ -18,7 +18,7 @@ post Hot leads to a **Slack** channel so sales can react immediately.
 | API | **Node.js + Express 5** + **TypeScript** | Its own app in `backend/`; modular monolith (routes → controller → service → repository) |
 | Frontend | **Next.js 16** (App Router) | Its own app in `frontend/`; UI only, talks to the API over HTTP |
 | Database | **SQLite** via **Prisma 6** | Zero-setup for reviewers; switch to Postgres by changing the provider and `DATABASE_URL` |
-| Validation | **Zod** | One schema per boundary: request bodies, AI output, Slack responses |
+| Validation | **Plain TypeScript** (`backend/src/shared/validation/`) | One small helper, no dependency; used for request bodies, query strings, env, AI output and Slack responses |
 | AI | **Anthropic Claude** (`@anthropic-ai/sdk`, `claude-opus-5-5`) | Structured outputs return schema-constrained JSON |
 | Integration | **Slack Web API** (`chat.postMessage`) | Real auth and real failure modes to handle |
 | UI | **shadcn/ui** (Base UI primitives) + **Tailwind CSS v4** + lucide icons | Accessible components (sidebar, table, select, cards) with a collapsible sidebar app shell |
@@ -61,7 +61,7 @@ Open **http://localhost:3000** (not `127.0.0.1`: the API accepts exactly the ori
 | Develop | `npm run dev` | `npm run dev` |
 | Build | `npm run build` (esbuild → `dist/server.cjs`) | `npm run build` (set `NEXT_PUBLIC_API_URL` first: it is fixed at build time) |
 | Start | `npm start` | `npm start` |
-| Test | `npm test` (134 tests, own `prisma/test.db`) | `npm test` (16 tests) |
+| Test | `npm test` (169 tests, own `prisma/test.db`) | `npm test` (16 tests) |
 | Lint / types | `npm run lint` / `npm run typecheck` | `npm run lint` / `npm run typecheck` |
 | Other | `npm run db:migrate`, `db:deploy` (production), `db:seed` | `npm run check:bundle` (after build: no server code or secret names in the browser files) |
 
@@ -147,11 +147,12 @@ routes, controller, service, repository and types, and one-way dependencies.
 │   ├── src/
 │   │   ├── server.ts                        listen on API_PORT, graceful shutdown
 │   │   ├── app.ts                           createApp(): middleware + module routers (no listen → testable)
-│   │   ├── config/env.ts                    environment, validated with Zod at startup
+│   │   ├── config/env.ts                    environment, validated at startup
 │   │   ├── shared/
 │   │   │   ├── db/                          Prisma client, unique/not-found error checks
 │   │   │   ├── errors/                      AppError + the { error: { code, message, details } } mapping
 │   │   │   ├── middleware/                  security-headers, auth, same-origin, rate-limit, json-body, error-handler
+│   │   │   ├── validation/                  validate.ts: field checks + validateObject
 │   │   │   └── utils/                       basic-auth, session, request, rate-limiter, background-tasks
 │   │   ├── modules/
 │   │   │   ├── leads/                       lead.routes · controller · service · repository · validation · types · rules · index
@@ -205,7 +206,7 @@ is right, the backend returns a signed cookie (12 h, HttpOnly, SameSite=Strict),
 its own API calls. The password is configured only in the backend.
 
 **Request flow for a new lead:** browser `POST` to the backend → security headers → CORS →
-login → same-origin check → rate limit → JSON body (16 KB) → Zod validation → lead saved →
+login → same-origin check → rate limit → JSON body (16 KB) → validation → lead saved →
 **201 returned** → enrichment runs after the response (`BackgroundTasks`) → Claude result stored →
 if HOT, Slack notified → the detail page polls and shows the result.
 
@@ -231,8 +232,8 @@ Unique email per lead (duplicates return `409`). Indexes on status, category and
 `backend/src/modules/analysis/` · `backend/src/integrations/anthropic/` · `backend/src/workflows/lead-enrichment.ts`
 
 1. **Input:** name, email *domain*, company and message, wrapped in `<lead>` tags. Phone and the email local part are never sent (data minimisation).
-2. **Call:** `client.beta.messages.parse()` with a Zod **structured output** format, `effort: "low"` (it's a classification task), 30 s timeout, SDK retries (2) for 429/5xx/network errors, and server-side refusal fallbacks.
-3. **Output contract** (validated twice: by the API's JSON schema, then by our stricter Zod schema):
+2. **Call:** `client.beta.messages.parse()` with a JSON schema **structured output** format, `effort: "low"` (it's a classification task), 30 s timeout, SDK retries (2) for 429/5xx/network errors, and server-side refusal fallbacks.
+3. **Output contract** (validated twice: by the API's JSON schema, then by `validateLeadAnalysis`, which also checks lengths and ranges):
 
 ```json
 {
@@ -305,7 +306,7 @@ curl -X POST http://localhost:4000/api/leads \
 
 ## Security
 
-Validation on every input (strict Zod schemas, length limits, no mass assignment) · optional login
+Validation on every input (strict field checks, length limits, no mass assignment) · optional login
 for the whole app · same-origin check for writes (CSRF) · JSON-only bodies with a 16 KB cap · per-IP
 rate limits on creation and on AI/Slack actions · security headers · generic 500s without stack
 traces · CORS for the frontend origin only · secrets only in the backend's env. The order is in
@@ -324,7 +325,7 @@ prompt-injection handling · Slack vs other integrations · security layers.
 
 ## Testing
 
-150 tests: 134 in `backend/`, 16 in `frontend/` (`npm test` in each):
+185 tests: 169 in `backend/`, 16 in `frontend/` (`npm test` in each):
 - **Validation & business rules:** schemas, status transitions, ranking
 - **AI:** success, malformed/oversized output, refusal, truncation, auth/rate-limit/timeout errors, prompt delimiting (Claude SDK mocked)
 - **Slack:** Bearer auth, `ok:false`, Retry-After, backoff, timeouts, no-retry cases, escaping (fetch mocked)

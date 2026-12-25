@@ -10,7 +10,7 @@ A working thin slice beats a half-built big system.
 
 ## Phase 0 — Setup (≈2h)
 1. `npx create-next-app@latest lead-ai --ts --app --eslint --src-dir`
-2. Install: `prisma @prisma/client zod @anthropic-ai/sdk` and dev `vitest`
+2. Install: `prisma @prisma/client @anthropic-ai/sdk` and dev `vitest`
 3. `git init`, `.gitignore` includes `.env`, `*.db`
 4. Create `.env.example`: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID`
 5. Folder layout:

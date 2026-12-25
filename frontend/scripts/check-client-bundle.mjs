@@ -12,7 +12,7 @@ if (!fs.existsSync(DIR)) {
 
 const MARKERS = [
   ["Prisma client", /PrismaClient|@prisma\/client|prisma\.lead/],
-  ["Anthropic SDK", /@anthropic-ai|api\.anthropic\.com|betaZodOutputFormat/],
+  ["Anthropic SDK", /@anthropic-ai|api\.anthropic\.com|betaJSONSchemaOutputFormat/],
   ["Slack client", /slack\.com\/api|chat\.postMessage/],
   ["Secret env names", /ANTHROPIC_API_KEY|DASHBOARD_PASSWORD|DATABASE_URL/],
   ["server-only module", /This module cannot be imported from a Client Component/],

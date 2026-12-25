@@ -46,5 +46,5 @@ export function describeAnthropicError(err: unknown): { error: string; retryable
   return { error: "Unexpected error during AI analysis", retryable: true };
 }
 
-/** Turns a Zod schema into a structured-output format (the API then returns schema-valid JSON). */
-export { betaZodOutputFormat as zodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+/** Turns a JSON schema into a structured-output format. The SDK parses the reply but does not validate it. */
+export { betaJSONSchemaOutputFormat as jsonSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/beta/json-schema";

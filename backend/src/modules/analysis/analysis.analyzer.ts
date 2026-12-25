@@ -1,5 +1,5 @@
-import { createAnthropicParse, describeAnthropicError, zodOutputFormat } from "@/integrations/anthropic/anthropic.client";
-import { AiOutputSchema, LeadAnalysisSchema } from "./analysis.validation";
+import { createAnthropicParse, describeAnthropicError, jsonSchemaOutputFormat } from "@/integrations/anthropic/anthropic.client";
+import { AI_OUTPUT_SCHEMA, validateLeadAnalysis } from "./analysis.validation";
 import { SYSTEM_PROMPT, buildUserMessage } from "./analysis.prompt";
 import type { AnalysisResult, AnalyzerConfig, LeadForAnalysis, ParseFn } from "./analysis.types";
 
@@ -24,7 +24,7 @@ export async function analyzeLeadWithAI(
       system: SYSTEM_PROMPT,
       messages: [{ role: "user", content: buildUserMessage(lead) }],
       // Classification is a simple task: low effort keeps it fast and cheap.
-      output_config: { effort: "low", format: zodOutputFormat(AiOutputSchema) },
+      output_config: { effort: "low", format: jsonSchemaOutputFormat(AI_OUTPUT_SCHEMA) },
       // If the model declines on a safety classifier, the API re-runs the request
       // on a suitable fallback model inside the same call.
       betas: ["server-side-fallback-2026-07-01"],
@@ -44,12 +44,12 @@ export async function analyzeLeadWithAI(
     return { ok: false, error: "The AI returned output that did not match the expected format", retryable: true };
   }
 
-  // Second line of defence: enforce our own limits on what the model produced.
-  const checked = LeadAnalysisSchema.safeParse(response.parsed_output);
-  if (!checked.success) {
-    const fields = checked.error.issues.map((i) => i.path.join(".")).join(", ");
+  // The SDK only parses the JSON. Check shape, types and our own limits before trusting it.
+  const checked = validateLeadAnalysis(response.parsed_output);
+  if (!checked.ok) {
+    const fields = checked.issues.map((i) => i.path).join(", ");
     return { ok: false, error: `The AI returned invalid fields: ${fields}`, retryable: true };
   }
 
-  return { ok: true, analysis: checked.data, model: response.model };
+  return { ok: true, analysis: checked.value, model: response.model };
 }

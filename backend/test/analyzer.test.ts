@@ -43,7 +43,15 @@ describe("analyzeLeadWithAI", () => {
     const params = vi.mocked(parse).mock.calls[0][0];
     expect(params.model).toBe("claude-opus-5-5");
     expect(params.output_config?.effort).toBe("low");
-    expect(params.output_config?.format).toBeDefined();
+    expect(params.output_config?.format).toMatchObject({
+      type: "json_schema",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        properties: { category: { enum: ["HOT", "WARM", "COLD"] }, confidence: { type: "number" } },
+        required: ["category", "summary", "nextAction", "reasoning", "confidence"],
+      },
+    });
     expect(JSON.stringify(params.messages)).toContain("<lead_message>");
   });
 
@@ -65,6 +73,28 @@ describe("analyzeLeadWithAI", () => {
     );
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(/summary.*confidence/);
+  });
+
+  it.each([
+    ["an unknown category", { category: "LUKEWARM" }, "category"],
+    ["a missing field", { nextAction: undefined }, "nextAction"],
+    ["an empty summary", { summary: "  " }, "summary"],
+    ["wrong types", { reasoning: 5, confidence: "0.9" }, "reasoning, confidence"],
+    ["a confidence that is not a number", { confidence: NaN }, "confidence"],
+  ])("rejects %s, even though the SDK accepted the JSON", async (_label, change, fields) => {
+    const r = await analyzeLeadWithAI(lead, config, fakeParse({ parsed_output: { ...good, ...change } }));
+    expect(r).toEqual({ ok: false, error: `The AI returned invalid fields: ${fields}`, retryable: true });
+  });
+
+  it("rejects output that is not an object", async () => {
+    for (const parsed_output of [[good], "HOT", 5]) {
+      expect(await analyzeLeadWithAI(lead, config, fakeParse({ parsed_output }))).toMatchObject({ ok: false });
+    }
+  });
+
+  it("trims text and drops fields we did not ask for", async () => {
+    const r = await analyzeLeadWithAI(lead, config, fakeParse({ parsed_output: { ...good, summary: ` ${good.summary} `, extra: 1 } }));
+    expect(r).toEqual({ ok: true, analysis: good, model: "claude-opus-5-5" });
   });
 
   it("handles a refusal", async () => {

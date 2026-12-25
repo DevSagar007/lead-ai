@@ -10,7 +10,7 @@ description: Build or change the AI lead analysis (Hot/Warm/Cold category, summa
 createLead → save (analysisStatus=PENDING) → analyzeLead(id)
   → build prompt from lead fields
   → call Claude with structured output (JSON schema / tool use)
-  → validate with Zod
+  → validate with `validateLeadAnalysis`
   → success: save category/summary/nextAction, COMPLETED
   → failure: save analysisError, FAILED  (lead stays saved)
   → if HOT → notify integration (see /integration)

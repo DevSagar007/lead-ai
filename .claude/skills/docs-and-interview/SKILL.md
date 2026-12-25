@@ -28,7 +28,7 @@ description: Write the README, DECISIONS.md and AI-usage notes for submission, a
 
 ## docs/DECISIONS.md — short ADR style
 For each: Decision · Alternatives · Why · Tradeoff. Cover: stack, SQLite vs Postgres,
-AI fields on Lead table, sync vs queue for analysis, Slack vs other integrations, Zod everywhere.
+AI fields on Lead table, sync vs queue for analysis, Slack vs other integrations, own validation helpers instead of Zod.
 
 ## Interview prep — be able to answer
 - Walk me through what happens when a lead is created (trace the code)

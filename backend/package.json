@@ -18,8 +18,7 @@
     "@anthropic-ai/sdk": "^1.23.0",
     "@prisma/client": "^6.19.3",
     "cors": "^2.8.6",
-    "express": "^5.3.0",
-    "zod": "^4.6.7"
+    "express": "^5.3.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

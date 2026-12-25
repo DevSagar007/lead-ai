@@ -30,7 +30,7 @@ async function notifyHotLead(lead): Promise<NotifyResult>
   | 429 | wait `Retry-After` seconds, retry (max 3) |
   | 5xx / network / timeout | exponential backoff 500ms, 1s, 2s |
   | `invalid_auth`, `not_authed`, `channel_not_found`, 4xx | no retry, log as config error |
-- Validate Slack response with Zod.
+- Validate Slack response with `validateSlackResponse`.
 - Not configured (no token) → return `{ success:false, error:"NOT_CONFIGURED" }`, skip quietly. App must run without Slack.
 - Every attempt result → `IntegrationLog` row. Show it on lead detail page ("Slack: sent ✓ / failed: invalid_auth").
 - Idempotency: don't notify the same lead twice (check for a successful log first) — e.g. on re-analyze.

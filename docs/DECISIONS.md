@@ -21,7 +21,7 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
 - Lead is saved first; AI analysis and Slack notification are best-effort, with status
   (`analysisStatus`, `IntegrationLog`) recorded so failures are visible and retryable.
 
-## 5. AI: Claude with structured outputs + a second Zod check
+## 5. AI: Claude with structured outputs + a second check
 - **Alternatives:** free-text prompt + `JSON.parse`; tool-use for JSON
 - **Why:** `messages.parse` with a Zod output format constrains the reply to our JSON schema.
   We still re-validate with stricter limits (`LeadAnalysisSchema`: lengths, 0–1 confidence),
@@ -215,3 +215,21 @@ Short ADR-style notes: Decision · Alternatives · Why · Tradeoff.
 - **Client IP:** requests used to arrive through Next.js, so `X-Forwarded-For` was read. Clients now connect directly and
   could fake it to escape rate limits, so it is ignored unless `TRUST_PROXY` says how many proxies there are.
 - **No schema, migration, endpoint or response changes**; `GET /api/auth/check` is the only addition.
+
+## 22. Zod replaced by plain TypeScript validation
+- **Decision:** request bodies, query strings, environment variables, Claude's output and Slack responses are checked
+  by one small dependency-free file, `backend/src/shared/validation/validate.ts`. This supersedes the Zod parts of
+  decisions 1, 5 and 15.
+- **How it works:** a `Field` checks one value and returns it cleaned or one error message; `validateObject` runs
+  a field per key and collects all problems. Only listed keys reach the result; request bodies also refuse unknown keys.
+- **Same behaviour:** the old and new validators were run on about 17,600 generated inputs. Accept/reject, cleaned values,
+  the fields reported and the JSON schema sent to Claude were identical.
+- **Two small differences in `details`:** each field now reports one problem. Zod sometimes added a second for the same
+  field (an array sent as `name` gave a type error *and* "Name is required"), and a PATCH with only unknown keys no longer
+  adds "No fields to update" next to "Unrecognized key". Status, code and message are unchanged.
+- **Claude's output:** the SDK's Zod helper validated the reply's shape; its JSON-schema helper only parses it, so
+  `validateLeadAnalysis` now does the whole check. A wrong shape is stored as "The AI returned invalid fields: …"
+  instead of "Unexpected error during AI analysis".
+- **Trade-off:** types are written by hand next to the rules (the compiler checks they match), and the email pattern is
+  ours to maintain. In exchange: one dependency fewer and code that can be explained line by line.
+- **Frontend:** never used Zod itself, but its lockfile still lists it because `shadcn` and `eslint-config-next` depend on it.

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as leadService from "./lead.service";
-import { LeadCreateSchema, LeadListQuerySchema, LeadUpdateSchema } from "./lead.validation";
+import { parseLeadCreate, parseLeadListQuery, parseLeadUpdate } from "./lead.validation";
 import type { LeadHooks } from "./lead.types";
 
 /** HTTP in, HTTP out: parse and validate the request, call the service, shape the response. */
@@ -14,7 +14,7 @@ export function createLeadController(hooks: LeadHooks) {
   return {
     // GET /api/leads?status=&category=&q=&page=&pageSize=
     async list(req: Request, res: Response) {
-      const query = LeadListQuerySchema.parse(queryParams(req));
+      const query = parseLeadListQuery(queryParams(req));
       res.json(await leadService.listLeads(query));
     },
 
@@ -30,7 +30,7 @@ export function createLeadController(hooks: LeadHooks) {
 
     // POST /api/leads
     async create(req: Request, res: Response) {
-      const input = LeadCreateSchema.parse(req.body);
+      const input = parseLeadCreate(req.body);
       const lead = await leadService.createLead(input);
       res.status(201).json(lead);
       // The lead is saved and the response sent first; AI analysis runs afterwards,
@@ -40,7 +40,7 @@ export function createLeadController(hooks: LeadHooks) {
 
     // PATCH /api/leads/:id
     async update(req: Request<{ id: string }>, res: Response) {
-      const input = LeadUpdateSchema.parse(req.body);
+      const input = parseLeadUpdate(req.body);
       const { lead, messageChanged } = await leadService.updateLead(req.params.id, input);
       res.json(lead);
       // A new message makes the old analysis meaningless: re-run it in the background.

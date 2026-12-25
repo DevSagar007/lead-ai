@@ -1,5 +1,3 @@
-import { ZodError } from "zod";
-
 export type ErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
@@ -42,18 +40,6 @@ export type ErrorBody = { error: { code: ErrorCode; message: string; details?: u
 export function toErrorResponse(err: unknown): { status: number; body: ErrorBody } {
   if (err instanceof AppError) {
     return { status: ERROR_STATUS[err.code], body: { error: { code: err.code, message: err.message, details: err.details } } };
-  }
-  if (err instanceof ZodError) {
-    return {
-      status: 400,
-      body: {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Invalid input",
-          details: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
-        },
-      },
-    };
   }
   // Unknown: log server-side, return a generic message (no stack leakage).
   console.error("[unhandled]", err);

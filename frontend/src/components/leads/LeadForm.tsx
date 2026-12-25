@@ -20,7 +20,7 @@ export type LeadFormValues = {
 
 const EMPTY: LeadFormValues = { name: "", email: "", phone: "", company: "", message: "" };
 
-/** Shared create/edit form. Server-side Zod is the source of truth; we just show its errors. */
+/** Shared create/edit form. The API's validation is the source of truth; we just show its errors. */
 export function LeadForm({
   leadId,
   initial,
@@ -50,7 +50,7 @@ export function LeadForm({
         body: values,
       });
       if (!result.ok) {
-        // Map the server's Zod errors (or a single-field conflict) onto the form fields.
+        // Map the API's validation errors (or a single-field conflict) onto the form fields.
         const details = result.error?.details;
         const errs: Record<string, string> = {};
         if (Array.isArray(details)) {
